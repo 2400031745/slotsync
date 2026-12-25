@@ -1,0 +1,15 @@
+spring:
+  jpa:
+    show-sql: false
+
+slotsync:
+  cookie:
+    secure: false
+    same-site: Lax
+  jwt:
+    allow-ephemeral-dev-secret: true
+
+logging:
+  level:
+    com.slotsync: INFO
+    org.springframework.security: WARN

@@ -1,0 +1,198 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ss-snow: #f5f9ff;
+  --ss-white: #ffffff;
+  --ss-cobalt: #0047ab;
+  --ss-cobalt-bright: #1462e8;
+  --ss-cobalt-deep: #002d72;
+  --ss-radium: #24f08e;
+  --ss-radium-vivid: #39ff14;
+  --ss-radium-deep: #009e56;
+  --ss-ink: #08172e;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--ss-snow);
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
+    background-color: var(--ss-snow);
+    color: var(--ss-ink);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@layer components {
+  /* Apple Liquid Glass primary card surface */
+  .ss-card,
+  .ss-glass {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.80) 0%, rgba(244, 249, 255, 0.58) 100%);
+    backdrop-filter: blur(26px) saturate(190%);
+    -webkit-backdrop-filter: blur(26px) saturate(190%);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      0 18px 46px -22px rgba(0, 71, 171, 0.18),
+      0 0 0 1px rgba(0, 71, 171, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      inset 0 -1px 0 rgba(0, 71, 171, 0.04);
+    @apply rounded-3xl transition-all duration-300;
+  }
+
+  .ss-card-hover {
+    @apply ss-glass hover:-translate-y-1;
+  }
+  .ss-card-hover:hover {
+    box-shadow:
+      0 26px 56px -22px rgba(0, 71, 171, 0.28),
+      0 0 0 1px rgba(36, 240, 142, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+  }
+
+  .ss-glass-strong {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.90) 0%, rgba(241, 247, 255, 0.80) 100%);
+    backdrop-filter: blur(36px) saturate(210%);
+    -webkit-backdrop-filter: blur(36px) saturate(210%);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+      0 28px 70px -24px rgba(0, 45, 114, 0.28),
+      0 0 0 1px rgba(0, 71, 171, 0.11),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+  }
+
+  .ss-glass-pill {
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 6px 20px -10px rgba(0, 71, 171, 0.18), 0 0 0 1px rgba(0, 71, 171, 0.08);
+  }
+
+  /* Glossy Cobalt CTA button with specular sheen sweep */
+  .ss-btn-primary {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #0047ab 0%, #1462e8 58%, #003a8c 100%);
+    box-shadow:
+      0 12px 28px -10px rgba(0, 71, 171, 0.50),
+      inset 0 1px 0 rgba(255, 255, 255, 0.40);
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-bold text-white transition-all duration-200 hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-radium/70 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .ss-btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.36) 50%, transparent 75%);
+    transform: translateX(-120%);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ss-btn-primary:hover::after {
+    transform: translateX(120%);
+  }
+
+  .ss-btn-radium {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #24f08e 0%, #39ff14 55%, #16d67a 100%);
+    box-shadow:
+      0 12px 28px -10px rgba(36, 240, 142, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-extrabold text-cobalt-deep transition-all duration-200 hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-cobalt/40 disabled:opacity-60;
+  }
+
+  .ss-btn-secondary {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(236, 244, 255, 0.65));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(0, 71, 171, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 6px 16px -10px rgba(0, 71, 171, 0.15);
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-semibold text-cobalt transition-all duration-200 hover:border-cobalt/40 hover:bg-white focus:outline-none focus:ring-2 focus:ring-cobalt/20 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .ss-btn-danger {
+    background: linear-gradient(135deg, #e11d48, #be123c);
+    box-shadow: 0 10px 24px -10px rgba(225, 29, 72, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2 text-sm font-bold text-white transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-rose-400/40 disabled:opacity-60;
+  }
+
+  .ss-input {
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(0, 71, 171, 0.16);
+    box-shadow: inset 0 1px 2px rgba(0, 71, 171, 0.04);
+    @apply w-full rounded-2xl px-4 py-2.5 text-sm text-cobalt-ink placeholder:text-slate-400 transition-all focus:border-cobalt focus:bg-white focus:outline-none focus:ring-4 focus:ring-cobalt/15;
+  }
+
+  .ss-label {
+    @apply mb-1.5 block text-[11px] font-bold uppercase tracking-[0.09em] text-cobalt-deep/70;
+  }
+
+  .ss-skeleton {
+    @apply animate-pulse rounded-2xl bg-gradient-to-r from-cobalt-ice/60 via-white/90 to-cobalt-ice/60;
+  }
+}
+
+/* Luminous Snow-Cobalt-Radium glossy hero gradient */
+.ss-hero-mesh {
+  background:
+    radial-gradient(ellipse 68% 58% at 15% 18%, rgba(20, 98, 232, 0.22), transparent 62%),
+    radial-gradient(ellipse 52% 48% at 88% 20%, rgba(36, 240, 142, 0.24), transparent 58%),
+    radial-gradient(ellipse 60% 50% at 60% 95%, rgba(0, 71, 171, 0.18), transparent 64%),
+    linear-gradient(160deg, #f8fbff 0%, #eef4ff 48%, #f4fff9 100%);
+}
+
+/* Cobalt glossy showcase card (high contrast for hero/banners) */
+.ss-cobalt-glass {
+  background:
+    radial-gradient(circle at 86% 14%, rgba(36, 240, 142, 0.30), transparent 44%),
+    radial-gradient(circle at 12% 90%, rgba(47, 128, 255, 0.42), transparent 50%),
+    linear-gradient(135deg, #003580 0%, #0047ab 54%, #0b57d0 100%);
+  box-shadow:
+    0 24px 55px -20px rgba(0, 71, 171, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.ss-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(0, 71, 171, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 71, 171, 0.055) 1px, transparent 1px);
+  background-size: 46px 46px;
+}
+
+.ss-radium-dot {
+  background: #24f08e;
+  box-shadow: 0 0 0 3px rgba(36, 240, 142, 0.26), 0 0 14px rgba(57, 255, 20, 0.85);
+}
+
+@keyframes ss-float-slow {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(28px, -22px, 0) scale(1.06); }
+}
+
+@keyframes ss-float-alt {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-24px, 24px, 0) scale(1.05); }
+}
+
+@keyframes ss-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.ss-orb-1 { animation: ss-float-slow 16s ease-in-out infinite; }
+.ss-orb-2 { animation: ss-float-alt 20s ease-in-out infinite; }
+.ss-orb-3 { animation: ss-float-slow 24s ease-in-out infinite reverse; }
+.ss-orbit { animation: ss-spin-slow 22s linear infinite; }
+
+.ss-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.ss-scrollbar::-webkit-scrollbar-thumb { background: rgba(0, 71, 171, 0.24); border-radius: 9999px; }
+.ss-scrollbar::-webkit-scrollbar-track { background: transparent; }

@@ -1,0 +1,405 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { CalendarOff, Edit3, Plus, Power, Upload } from 'lucide-react';
+import { slotSyncApi } from '../../services/endpoints';
+import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
+import { useToast } from '../../context/ToastContext';
+import { StatusBadge } from '../../components/common/StatusBadge';
+import { Modal } from '../../components/common/Modal';
+import { CardSkeleton } from '../../components/common/UIPrimitives';
+
+const EMPTY_FORM = {
+  name: '',
+  code: '',
+  categoryId: '',
+  departmentId: '',
+  building: '',
+  floor: '',
+  roomNumber: '',
+  capacity: 10,
+  bookingMode: 'EXCLUSIVE',
+  description: '',
+  facilitiesText: 'Wi-Fi 6E, 4K Display, Whiteboard',
+  bookingRules: 'Check in within 15 minutes using your QR pass.',
+  imageUrl: '/images/meeting-space.jpg',
+  minBookingMinutes: 30,
+  maxBookingMinutes: 240,
+  slotIncrementMinutes: 30,
+  requiresApproval: false,
+  maxAdvanceDays: 30,
+  status: 'ACTIVE',
+};
+
+export function AdminResourcesPage() {
+  const toast = useToast();
+  const [resources, setResources] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const [blockTarget, setBlockTarget] = useState(null);
+  const [blockForm, setBlockForm] = useState({
+    startDateTime: '',
+    endDateTime: '',
+    reason: '',
+    blockType: 'MAINTENANCE',
+  });
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [rRes, cRes, dRes] = await Promise.all([
+        slotSyncApi.getResources({ page: 0, size: 100, sortBy: 'name', sortDir: 'asc' }),
+        slotSyncApi.getCategories(),
+        slotSyncApi.getDepartments(),
+      ]);
+      setResources(rRes.data?.data?.content || []);
+      setCategories(cRes.data?.data || []);
+      setDepartments(dRes.data?.data || []);
+    } catch (err) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id || '' });
+    setModalOpen(true);
+  };
+
+  const openEdit = (r) => {
+    setEditingId(r.id);
+    setForm({
+      name: r.name,
+      code: r.code,
+      categoryId: r.categoryId || '',
+      departmentId: r.departmentId || '',
+      building: r.building,
+      floor: r.floor || '',
+      roomNumber: r.roomNumber || '',
+      capacity: r.capacity,
+      bookingMode: r.bookingMode,
+      description: r.description || '',
+      facilitiesText: (r.facilities || []).join(', '),
+      bookingRules: r.bookingRules || '',
+      imageUrl: r.imageUrl || '',
+      minBookingMinutes: r.minBookingMinutes,
+      maxBookingMinutes: r.maxBookingMinutes,
+      slotIncrementMinutes: r.slotIncrementMinutes,
+      requiresApproval: r.requiresApproval,
+      maxAdvanceDays: r.maxAdvanceDays,
+      status: r.status,
+    });
+    setModalOpen(true);
+  };
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const res = await slotSyncApi.uploadResourceImage(file);
+      const url = res.data?.data?.url;
+      setForm((prev) => ({ ...prev, imageUrl: url }));
+      toast.success('Image uploaded successfully.');
+    } catch (err) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload = {
+        name: form.name.trim(),
+        code: form.code.trim().toUpperCase(),
+        categoryId: Number(form.categoryId),
+        departmentId: form.departmentId ? Number(form.departmentId) : null,
+        building: form.building.trim(),
+        floor: form.floor.trim(),
+        roomNumber: form.roomNumber.trim(),
+        capacity: Number(form.capacity),
+        bookingMode: form.bookingMode,
+        description: form.description,
+        facilities: form.facilitiesText.split(',').map((s) => s.trim()).filter(Boolean),
+        bookingRules: form.bookingRules,
+        imageUrl: form.imageUrl,
+        galleryUrls: form.imageUrl ? [form.imageUrl] : [],
+        minBookingMinutes: Number(form.minBookingMinutes),
+        maxBookingMinutes: Number(form.maxBookingMinutes),
+        slotIncrementMinutes: Number(form.slotIncrementMinutes),
+        requiresApproval: Boolean(form.requiresApproval),
+        maxAdvanceDays: Number(form.maxAdvanceDays),
+        status: form.status,
+      };
+      if (editingId) {
+        await slotSyncApi.updateResource(editingId, payload);
+        toast.success('Resource updated.');
+      } else {
+        await slotSyncApi.createResource(payload);
+        toast.success('Resource created.');
+      }
+      setModalOpen(false);
+      loadAll();
+    } catch (err) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeactivate = async (r) => {
+    try {
+      await slotSyncApi.deactivateResource(r.id);
+      toast.info(`${r.name} marked inactive.`);
+      loadAll();
+    } catch (err) {
+      toast.error(extractErrorMessage(err));
+    }
+  };
+
+  const submitBlockSlot = async (e) => {
+    e.preventDefault();
+    try {
+      await slotSyncApi.addBlockedSlot(blockTarget.id, {
+        startDateTime: `${blockForm.startDateTime}:00`,
+        endDateTime: `${blockForm.endDateTime}:00`,
+        reason: blockForm.reason.trim(),
+        blockType: blockForm.blockType,
+      });
+      toast.success('Maintenance/blackout slot added and affected users notified.');
+      setBlockTarget(null);
+      setBlockForm({ startDateTime: '', endDateTime: '', reason: '', blockType: 'MAINTENANCE' });
+    } catch (err) {
+      toast.error(extractErrorMessage(err));
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Resource Management</h1>
+          <p className="mt-1 text-sm text-slate-500">Create, edit, configure booking rules, upload photos, and schedule maintenance blocks.</p>
+        </div>
+        <button type="button" onClick={openCreate} className="ss-btn-primary">
+          <Plus className="h-4 w-4" /> Add Resource
+        </button>
+      </div>
+
+      {loading ? (
+        <CardSkeleton rows={6} />
+      ) : (
+        <div className="ss-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-left text-sm">
+              <thead className="border-b border-surface-border bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-3.5">Resource</th>
+                  <th className="px-5 py-3.5">Code</th>
+                  <th className="px-5 py-3.5">Building</th>
+                  <th className="px-5 py-3.5">Capacity / Mode</th>
+                  <th className="px-5 py-3.5">Rules</th>
+                  <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {resources.map((r) => (
+                  <tr key={r.id} className="hover:bg-slate-50/60">
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <img src={resolveAssetUrl(r.imageUrl)} alt={r.name} className="h-10 w-14 rounded-lg object-cover" />
+                        <div>
+                          <p className="font-bold text-brand-slate">{r.name}</p>
+                          <p className="text-xs text-slate-500">{r.categoryName}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 font-mono text-xs font-bold text-brand-primary">{r.code}</td>
+                    <td className="px-5 py-3.5 text-xs text-slate-700">{r.building}{r.roomNumber ? ` · ${r.roomNumber}` : ''}</td>
+                    <td className="px-5 py-3.5 text-xs">
+                      <span className="font-bold">{r.capacity}</span> <StatusBadge value={r.bookingMode} className="ml-1" />
+                    </td>
+                    <td className="px-5 py-3.5 text-xs text-slate-500">
+                      {r.minBookingMinutes}–{r.maxBookingMinutes}m{r.requiresApproval ? ' · Approval' : ''}
+                    </td>
+                    <td className="px-5 py-3.5"><StatusBadge value={r.status} /></td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" onClick={() => openEdit(r)} className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-brand-lavender hover:text-brand-primary" title="Edit">
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                        <button type="button" onClick={() => setBlockTarget(r)} className="rounded-lg border border-amber-200 bg-amber-50 p-1.5 text-amber-700 hover:bg-amber-100" title="Block Maintenance Slot">
+                          <CalendarOff className="h-4 w-4" />
+                        </button>
+                        {r.status !== 'INACTIVE' && (
+                          <button type="button" onClick={() => handleDeactivate(r)} className="rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100" title="Deactivate">
+                            <Power className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Upsert Resource Modal */}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingId ? 'Edit Campus Resource' : 'Create Campus Resource'}
+        maxWidth="max-w-2xl"
+      >
+        <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="ss-label">Resource Name</label>
+            <input className="ss-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+          </div>
+          <div>
+            <label className="ss-label">Unique Code</label>
+            <input className="ss-input font-mono uppercase" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} required />
+          </div>
+          <div>
+            <label className="ss-label">Category</label>
+            <select className="ss-input" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} required>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="ss-label">Department</label>
+            <select className="ss-input" value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })}>
+              <option value="">Central / Cross-Department</option>
+              {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="ss-label">Building</label>
+            <input className="ss-input" value={form.building} onChange={(e) => setForm({ ...form, building: e.target.value })} required />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="ss-label">Floor</label>
+              <input className="ss-input" value={form.floor} onChange={(e) => setForm({ ...form, floor: e.target.value })} />
+            </div>
+            <div>
+              <label className="ss-label">Room #</label>
+              <input className="ss-input" value={form.roomNumber} onChange={(e) => setForm({ ...form, roomNumber: e.target.value })} />
+            </div>
+          </div>
+          <div>
+            <label className="ss-label">Capacity</label>
+            <input type="number" min={1} className="ss-input" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} required />
+          </div>
+          <div>
+            <label className="ss-label">Booking Mode</label>
+            <select className="ss-input" value={form.bookingMode} onChange={(e) => setForm({ ...form, bookingMode: e.target.value })}>
+              <option value="EXCLUSIVE">Exclusive (Whole Resource)</option>
+              <option value="SHARED_CAPACITY">Shared Capacity (Seat-Based)</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+            <div>
+              <label className="ss-label">Min (min)</label>
+              <input type="number" min={15} className="ss-input" value={form.minBookingMinutes} onChange={(e) => setForm({ ...form, minBookingMinutes: e.target.value })} />
+            </div>
+            <div>
+              <label className="ss-label">Max (min)</label>
+              <input type="number" min={30} className="ss-input" value={form.maxBookingMinutes} onChange={(e) => setForm({ ...form, maxBookingMinutes: e.target.value })} />
+            </div>
+            <div>
+              <label className="ss-label">Status</label>
+              <select className="ss-input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                <option value="ACTIVE">Active</option>
+                <option value="MAINTENANCE">Maintenance</option>
+                <option value="INACTIVE">Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="ss-label">Image Upload or URL</label>
+            <div className="flex gap-2">
+              <input className="ss-input flex-1" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} />
+              <label className="ss-btn-secondary cursor-pointer whitespace-nowrap text-xs">
+                <Upload className="h-3.5 w-3.5" />
+                {uploading ? 'Uploading...' : 'Upload'}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleImageUpload} />
+              </label>
+            </div>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="ss-label">Facilities (comma-separated)</label>
+            <input className="ss-input" value={form.facilitiesText} onChange={(e) => setForm({ ...form, facilitiesText: e.target.value })} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="ss-label">Description</label>
+            <textarea rows={2} className="ss-input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          </div>
+          <div className="flex items-center gap-2 sm:col-span-2">
+            <input id="req-app" type="checkbox" checked={form.requiresApproval} onChange={(e) => setForm({ ...form, requiresApproval: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-brand-primary" />
+            <label htmlFor="req-app" className="text-sm font-medium text-slate-700">Require administrative approval for bookings</label>
+          </div>
+          <div className="flex gap-3 pt-2 sm:col-span-2">
+            <button type="button" onClick={() => setModalOpen(false)} className="ss-btn-secondary flex-1">Cancel</button>
+            <button type="submit" disabled={saving} className="ss-btn-primary flex-1">{saving ? 'Saving...' : 'Save Resource'}</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Maintenance Block Modal */}
+      <Modal
+        open={Boolean(blockTarget)}
+        onClose={() => setBlockTarget(null)}
+        title="Schedule Maintenance / Blackout Slot"
+        subtitle={blockTarget?.name}
+      >
+        <form onSubmit={submitBlockSlot} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="ss-label">Start Date & Time</label>
+              <input type="datetime-local" className="ss-input" value={blockForm.startDateTime} onChange={(e) => setBlockForm({ ...blockForm, startDateTime: e.target.value })} required />
+            </div>
+            <div>
+              <label className="ss-label">End Date & Time</label>
+              <input type="datetime-local" className="ss-input" value={blockForm.endDateTime} onChange={(e) => setBlockForm({ ...blockForm, endDateTime: e.target.value })} required />
+            </div>
+          </div>
+          <div>
+            <label className="ss-label">Block Type</label>
+            <select className="ss-input" value={blockForm.blockType} onChange={(e) => setBlockForm({ ...blockForm, blockType: e.target.value })}>
+              <option value="MAINTENANCE">Maintenance</option>
+              <option value="EVENT">Campus Event</option>
+              <option value="HOLIDAY">Holiday</option>
+            </select>
+          </div>
+          <div>
+            <label className="ss-label">Reason</label>
+            <textarea rows={2} className="ss-input" placeholder="e.g., HVAC inspection and projector recalibration" value={blockForm.reason} onChange={(e) => setBlockForm({ ...blockForm, reason: e.target.value })} required />
+          </div>
+          <div className="flex gap-3">
+            <button type="button" onClick={() => setBlockTarget(null)} className="ss-btn-secondary flex-1">Cancel</button>
+            <button type="submit" className="ss-btn-primary flex-1">Block Slot</button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
