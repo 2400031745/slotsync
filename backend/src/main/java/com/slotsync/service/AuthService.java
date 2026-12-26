@@ -71,7 +71,7 @@ public class AuthService {
 
     /**
      * Step 1 of OTP Registration: validates details, stores pending registration with
-     * SHA-256 hashed 6-digit CSPRNG OTP, and sends verification email from configured Gmail SMTP.
+     * SHA-256 hashed 6-digit CSPRNG OTP, and sends verification email via configured provider (Brevo HTTPS or SMTP).
      */
     @Transactional
     public PendingOtpResponse initiateRegistration(RegisterRequest req, String ipAddress) {
@@ -134,7 +134,7 @@ public class AuthService {
                 normalizedEmail,
                 expiryMin * 60,
                 cooldownSec,
-                emailService.isSmtpConfigured(),
+                emailService.isEmailConfigured(),
                 mailResult.deliveryMode(),
                 mailResult.note()
         );
@@ -232,7 +232,7 @@ public class AuthService {
 
         return new PendingOtpResponse(
                 true, normalizedEmail, expiryMin * 60, cooldownSec,
-                emailService.isSmtpConfigured(), mailResult.deliveryMode(), mailResult.note()
+                emailService.isEmailConfigured(), mailResult.deliveryMode(), mailResult.note()
         );
     }
 
@@ -254,9 +254,9 @@ public class AuthService {
         });
         auditLogService.recordAnonymous(email, "PASSWORD_RESET_OTP_REQUESTED",
                 "Non-enumerating OTP reset request processed.", ipAddress);
-        return emailService.isSmtpConfigured()
-                ? "If an account matches that email, a 6-digit reset OTP has been sent from " + emailService.getSenderAddress() + "."
-                : "Reset request recorded. Gmail App Password (MAIL_PASSWORD) is not yet set in .env for " + emailService.getSenderAddress() + ".";
+        return emailService.isEmailConfigured()
+                ? "If an account matches that email, a 6-digit reset OTP has been sent to your inbox."
+                : "Email delivery is temporarily unavailable. Please try again later or contact campus support.";
     }
 
     @Transactional

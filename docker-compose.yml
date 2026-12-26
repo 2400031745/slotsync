@@ -49,6 +49,8 @@ services:
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_API_URL: ${BREVO_API_URL:-https://api.brevo.com/v3/smtp/email}
       SEED_ENABLED: ${SEED_ENABLED:-false}
       BOOTSTRAP_DEV_EMAIL: ${BOOTSTRAP_DEV_EMAIL:-}
       BOOTSTRAP_DEV_NAME: ${BOOTSTRAP_DEV_NAME:-SlotSync Web Developer}

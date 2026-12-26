@@ -13,7 +13,7 @@ const DEFAULT_CONFIG = {
   registration_open: 'true',
   maintenance_mode: 'false',
   maintenance_message: 'SlotSync is undergoing scheduled maintenance.',
-  support_email: 'support@slotsync.campus.edu',
+  support_email: 'support@slotsync.klu.edu',
 };
 
 const SiteConfigContext = createContext({

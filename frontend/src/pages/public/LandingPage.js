@@ -500,7 +500,12 @@ export function LandingPage() {
         <div className="ss-glass mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 rounded-[24px] px-6 py-6 sm:flex-row">
           <Logo size="sm" siteName={config.site_name} />
           <p className="text-center text-xs font-medium text-slate-500">
-            {config.site_tagline} · {config.support_email}
+            {config.site_tagline}
+            {config.support_email
+              && !String(config.support_email).toLowerCase().includes('@gmail.com')
+              && !String(config.support_email).includes('2400031745')
+              ? ` · ${config.support_email}`
+              : ''}
           </p>
           <div className="flex gap-5 text-xs font-extrabold text-cobalt">
             <Link to="/explore" className="hover:underline">Explorer</Link>

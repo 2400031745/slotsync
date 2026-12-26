@@ -195,7 +195,13 @@ export function DevStudioPage() {
         <StatCard label="DEV Accounts" value={`${overview?.devCount ?? 0} / 1`} subtext="DB unique singleton lock" icon={Code2} accent="radium" />
         <StatCard label="Total Users" value={overview?.totalUsers ?? 0} subtext={`${overview?.adminCount ?? 0} Admin · ${overview?.facultyCount ?? 0} Fac · ${overview?.studentCount ?? 0} Stu`} icon={Users} accent="cobalt" />
         <StatCard label="Resources & Taxonomy" value={overview?.totalResources ?? 0} subtext={`${overview?.totalDepartments ?? 0} Depts · ${overview?.totalCategories ?? 0} Cats`} icon={Layers} accent="blue" />
-        <StatCard label="Gmail OTP SMTP" value={mailStatus?.smtpConfigured ? 'LIVE' : 'SETUP'} subtext={mailStatus?.senderAddress || '2400031745cse1@gmail.com'} icon={Bell} accent={mailStatus?.smtpConfigured ? 'radium' : 'amber'} />
+        <StatCard
+          label="OTP Email Engine"
+          value={mailStatus?.emailConfigured ? (mailStatus?.provider === 'BREVO_HTTPS' ? 'BREVO' : 'SMTP') : 'SETUP'}
+          subtext={mailStatus?.senderMasked || (mailStatus?.brevoConfigured ? 'HTTPS API (443)' : 'Not configured')}
+          icon={Bell}
+          accent={mailStatus?.emailConfigured ? 'radium' : 'amber'}
+        />
       </div>
 
       {/* Studio Tabs */}

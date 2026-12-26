@@ -41,7 +41,7 @@ spring:
   mail:
     host: ${MAIL_HOST:smtp.gmail.com}
     port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:2400031745cse1@gmail.com}
+    username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
     properties:
       mail:
@@ -106,7 +106,9 @@ slotsync:
     admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
     demo-password: ${DEMO_SEED_PASSWORD:}
   mail:
-    from: ${MAIL_FROM:2400031745cse1@gmail.com}
+    from: ${MAIL_FROM:}
     sender-name: ${MAIL_SENDER_NAME:SlotSync · KL University}
     otp-expiry-minutes: ${OTP_EXPIRY_MINUTES:10}
     otp-resend-cooldown-seconds: ${OTP_RESEND_COOLDOWN_SECONDS:60}
+    brevo-api-key: ${BREVO_API_KEY:}
+    brevo-api-url: ${BREVO_API_URL:https://api.brevo.com/v3/smtp/email}

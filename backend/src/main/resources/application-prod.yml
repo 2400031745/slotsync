@@ -15,6 +15,12 @@ springdoc:
   swagger-ui:
     enabled: ${SWAGGER_ENABLED:false}
 
+# Avoid reporting 503 DOWN when PaaS plans block outbound SMTP ports (e.g., Railway Free/Trial/Hobby)
+management:
+  health:
+    mail:
+      enabled: false
+
 logging:
   level:
     root: WARN

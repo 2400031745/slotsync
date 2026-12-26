@@ -60,7 +60,7 @@ export function ForgotPasswordPage() {
           </h1>
           <p className="mt-1.5 text-sm text-slate-500">
             {step === 1
-              ? 'We will send a 6-digit OTP from 2400031745cse1@gmail.com to verify your identity.'
+              ? 'We will send a 6-digit verification code to your registered email address.'
               : infoMsg}
           </p>
 

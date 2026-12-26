@@ -1,5 +1,6 @@
 package com.slotsync.notification;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.slotsync.config.SlotSyncProperties;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
@@ -9,7 +10,14 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 @Service
 @Slf4j
@@ -17,13 +25,29 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
     private final SlotSyncProperties properties;
+    private final ObjectMapper objectMapper;
+    private final HttpClient httpClient;
+
+    @Value("${spring.mail.username:}")
+    private String mailUsername;
 
     @Value("${spring.mail.password:}")
     private String mailPassword;
 
-    public EmailService(JavaMailSender mailSender, SlotSyncProperties properties) {
+    public EmailService(JavaMailSender mailSender, SlotSyncProperties properties, ObjectMapper objectMapper) {
         this.mailSender = mailSender;
         this.properties = properties;
+        this.objectMapper = objectMapper;
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(8))
+                .build();
+    }
+
+    public boolean isBrevoConfigured() {
+        String key = properties.getMail().getBrevoApiKey();
+        return key != null
+                && !key.isBlank()
+                && !key.contains("CHANGE_ME");
     }
 
     public boolean isSmtpConfigured() {
@@ -32,8 +56,33 @@ public class EmailService {
                 && !mailPassword.contains("CHANGE_ME");
     }
 
+    public boolean isEmailConfigured() {
+        return isBrevoConfigured() || isSmtpConfigured();
+    }
+
+    public String getDeliveryProvider() {
+        if (isBrevoConfigured()) return "BREVO_HTTPS";
+        if (isSmtpConfigured()) return "SMTP";
+        return "NOT_CONFIGURED";
+    }
+
     public String getSenderAddress() {
-        return properties.getMail().getFrom();
+        String configuredFrom = properties.getMail().getFrom();
+        if (configuredFrom != null && !configuredFrom.isBlank()) {
+            return configuredFrom.trim();
+        }
+        return mailUsername != null ? mailUsername.trim() : "";
+    }
+
+    public String getMaskedSenderAddress() {
+        String addr = getSenderAddress();
+        if (addr.isBlank()) return "Not configured";
+        int at = addr.indexOf('@');
+        if (at <= 0) return "Configured (hidden)";
+        String local = addr.substring(0, at);
+        String domain = addr.substring(at);
+        String prefix = local.length() <= 2 ? local.substring(0, 1) : local.substring(0, 2);
+        return prefix + "***" + domain;
     }
 
     public record MailResult(boolean sent, String deliveryMode, String note) {}
@@ -65,7 +114,7 @@ public class EmailService {
     }
 
     public void sendWelcomeEmail(String recipientEmail, String recipientName, String role) {
-        if (!isSmtpConfigured()) return;
+        if (!isEmailConfigured()) return;
         String subject = "Welcome to SlotSync · KL University Green Fields";
         String html = """
             <div style="font-family:'Helvetica Neue',Arial,sans-serif;background:#F5F9FF;padding:32px;color:#08172E;">
@@ -85,33 +134,86 @@ public class EmailService {
     }
 
     private MailResult sendHtml(String to, String subject, String html, String label) {
-        if (!isSmtpConfigured()) {
-            log.warn("SMTP password not configured for {}; {} could not be delivered via Gmail SMTP.", getSenderAddress(), label);
+        if (isBrevoConfigured()) {
+            return sendViaBrevoHttps(to, subject, html, label);
+        }
+        if (isSmtpConfigured()) {
+            return sendViaSmtp(to, subject, html, label);
+        }
+        log.warn("No email delivery provider configured; {} could not be sent.", label);
+        return new MailResult(
+                false,
+                "EMAIL_NOT_CONFIGURED",
+                "Verification email delivery is temporarily unavailable. Please try again later or contact the administrator."
+        );
+    }
+
+    private MailResult sendViaBrevoHttps(String to, String subject, String html, String label) {
+        String sender = getSenderAddress();
+        if (sender.isBlank()) {
+            log.error("BREVO_API_KEY is set, but MAIL_FROM / MAIL_USERNAME is empty; cannot send {}.", label);
             return new MailResult(
                     false,
-                    "SMTP_NOT_CONFIGURED",
-                    "Gmail App Password (MAIL_PASSWORD) is not set in .env yet for " + getSenderAddress()
-                            + ". Add your 16-character Google App Password and restart the backend to deliver real emails."
+                    "EMAIL_NOT_CONFIGURED",
+                    "Verification email service is temporarily unavailable. Please try again later."
             );
         }
 
         try {
+            Map<String, Object> payload = Map.of(
+                    "sender", Map.of(
+                            "name", properties.getMail().getSenderName(),
+                            "email", sender
+                    ),
+                    "to", List.of(Map.of("email", to)),
+                    "subject", subject,
+                    "htmlContent", html
+            );
+            String json = objectMapper.writeValueAsString(payload);
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(properties.getMail().getBrevoApiUrl()))
+                    .timeout(Duration.ofSeconds(12))
+                    .header("api-key", properties.getMail().getBrevoApiKey().trim())
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            int status = response.statusCode();
+            if (status >= 200 && status < 300) {
+                log.info("Sent {} via Brevo HTTPS API (status {}) to {}", label, status, to);
+                return new MailResult(true, "BREVO_HTTPS",
+                        "Verification code sent to " + to + ". Please check your inbox and spam folder.");
+            }
+            log.error("Brevo HTTPS API rejected {} (status {}): {}", label, status, response.body());
+            return new MailResult(false, "EMAIL_ERROR",
+                    "We could not deliver your verification code right now. Please try again in a moment.");
+        } catch (Exception ex) {
+            log.error("Failed sending {} via Brevo HTTPS API: {}", label, ex.getMessage());
+            return new MailResult(false, "EMAIL_ERROR",
+                    "We could not deliver your verification code right now. Please try again in a moment.");
+        }
+    }
+
+    private MailResult sendViaSmtp(String to, String subject, String html, String label) {
+        String sender = getSenderAddress();
+        try {
             MimeMessage msg = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(msg, true, StandardCharsets.UTF_8.name());
-            helper.setFrom(new InternetAddress(getSenderAddress(), properties.getMail().getSenderName()));
+            helper.setFrom(new InternetAddress(sender, properties.getMail().getSenderName()));
             helper.setTo(to);
             helper.setSubject(subject);
             helper.setText(html, true);
             mailSender.send(msg);
-            log.info("Sent {} email from {} to {}", label, getSenderAddress(), to);
-            return new MailResult(true, "SMTP", "Verification code sent from " + getSenderAddress() + " to " + to + ".");
+            log.info("Sent {} via SMTP to {}", label, to);
+            return new MailResult(true, "SMTP",
+                    "Verification code sent to " + to + ". Please check your inbox and spam folder.");
         } catch (Exception ex) {
-            log.error("Failed sending {} via Gmail SMTP from {}: {}", label, getSenderAddress(), ex.getMessage());
-            return new MailResult(
-                    false,
-                    "SMTP_ERROR",
-                    "SMTP delivery failed (" + ex.getClass().getSimpleName() + "). Verify MAIL_PASSWORD is a valid Gmail App Password for " + getSenderAddress() + "."
-            );
+            log.error("Failed sending {} via SMTP ({}): {}", label, ex.getClass().getSimpleName(), ex.getMessage());
+            return new MailResult(false, "EMAIL_ERROR",
+                    "We could not deliver your verification code right now. Please try again in a moment.");
         }
     }
 
@@ -135,7 +237,7 @@ public class EmailService {
                   <p style="margin:22px 0 0;font-size:12px;line-height:1.5;color:#64748B;">%s</p>
                 </div>
                 <div style="background:#F5F9FF;padding:16px 32px;font-size:11px;color:#64748B;border-top:1px solid #E3ECFA;">
-                  Sent via SlotSync Automated Verification (%s) · Do not reply to this automated email.
+                  Sent via SlotSync Automated Verification · Do not reply to this automated email.
                 </div>
               </div>
             </div>
@@ -145,8 +247,7 @@ public class EmailService {
                 escapeHtml(intro),
                 escapeHtml(otp),
                 expiryMinutes,
-                escapeHtml(footerNote),
-                escapeHtml(getSenderAddress())
+                escapeHtml(footerNote)
         );
     }
 

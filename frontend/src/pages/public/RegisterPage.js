@@ -105,10 +105,10 @@ export function RegisterPage() {
       setExpirySec(data?.expiresInSeconds || 600);
       setCooldownSec(data?.resendCooldownSeconds || 60);
       setTimeout(() => inputsRef.current[0]?.focus(), 120);
-      if (data?.smtpConfigured) {
-        toast.success(`6-digit OTP sent to ${data.email}!`);
+      if (data?.deliveryMode === 'BREVO_HTTPS' || data?.deliveryMode === 'SMTP') {
+        toast.success(`6-digit OTP sent to ${data.email}! Check your inbox and spam folder.`);
       } else {
-        toast.warning('OTP generated, but Gmail App Password (MAIL_PASSWORD) is not configured yet in .env.');
+        toast.warning(data?.deliveryMessage || 'Verification email could not be delivered right now.');
       }
     } catch (err) {
       setServerError(extractErrorMessage(err, 'Registration failed. Please review your details.'));
@@ -173,7 +173,11 @@ export function RegisterPage() {
       setDigits(['', '', '', '', '', '']);
       setExpirySec(data?.expiresInSeconds || 600);
       setCooldownSec(data?.resendCooldownSeconds || 60);
-      toast.info('Fresh 6-digit verification code issued.');
+      if (data?.deliveryMode === 'BREVO_HTTPS' || data?.deliveryMode === 'SMTP') {
+        toast.info('Fresh 6-digit verification code sent. Check your inbox and spam folder.');
+      } else {
+        toast.warning(data?.deliveryMessage || 'Verification email could not be delivered right now.');
+      }
     } catch (err) {
       setServerError(extractErrorMessage(err));
     } finally {
@@ -206,8 +210,7 @@ export function RegisterPage() {
               </span>
               <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-cobalt-ink">Create your account</h1>
               <p className="mt-1.5 text-sm text-slate-500">
-                First-time accounts require a 6-digit email OTP verification dispatched from{' '}
-                <strong className="text-cobalt">2400031745cse1@gmail.com</strong>.
+                First-time accounts require a 6-digit email verification code (OTP) sent to your email address.
               </p>
 
               {!regOpen && (
@@ -232,13 +235,13 @@ export function RegisterPage() {
 
                 <div>
                   <label htmlFor="email" className="ss-label">Email Address (OTP Sent Here)</label>
-                  <input id="email" type="email" placeholder="240003XXXX@kluniversity.in" className="ss-input" {...register('email')} />
+                  <input id="email" type="email" placeholder="you@kluniversity.in" className="ss-input" {...register('email')} />
                   {errors.email && <p className="mt-1 text-xs font-semibold text-rose-600">{errors.email.message}</p>}
                 </div>
 
                 <div>
                   <label htmlFor="universityId" className="ss-label">KL ID / Employee ID</label>
-                  <input id="universityId" type="text" placeholder="2400031234" className="ss-input font-mono" {...register('universityId')} />
+                  <input id="universityId" type="text" placeholder="e.g., KL2025001" className="ss-input font-mono" {...register('universityId')} />
                   {errors.universityId && <p className="mt-1 text-xs font-semibold text-rose-600">{errors.universityId.message}</p>}
                 </div>
 
@@ -313,7 +316,7 @@ export function RegisterPage() {
               </p>
 
               <div className={`mt-4 rounded-2xl border px-4 py-3 text-left text-xs font-medium ${
-                otpStage.smtpConfigured
+                otpStage.deliveryMode === 'BREVO_HTTPS' || otpStage.deliveryMode === 'SMTP'
                   ? 'border-radium/60 bg-radium/15 text-cobalt-deep'
                   : 'border-amber-200 bg-amber-50 text-amber-800'
               }`}>

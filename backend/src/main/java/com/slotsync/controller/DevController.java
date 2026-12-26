@@ -99,10 +99,12 @@ public class DevController {
     @GetMapping("/mail-status")
     public ApiResponse<Map<String, Object>> mailStatus() {
         return ApiResponse.ok(Map.of(
+                "emailConfigured", emailService.isEmailConfigured(),
+                "brevoConfigured", emailService.isBrevoConfigured(),
                 "smtpConfigured", emailService.isSmtpConfigured(),
-                "senderAddress", emailService.getSenderAddress(),
-                "host", "smtp.gmail.com",
-                "port", 587
+                "provider", emailService.getDeliveryProvider(),
+                "senderMasked", emailService.getMaskedSenderAddress(),
+                "port", emailService.isBrevoConfigured() ? 443 : 587
         ));
     }
 

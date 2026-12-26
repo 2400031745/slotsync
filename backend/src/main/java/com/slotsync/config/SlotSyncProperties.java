@@ -86,9 +86,11 @@ public class SlotSyncProperties {
 
     @Data
     public static class Mail {
-        private String from = "2400031745cse1@gmail.com";
+        private String from = "";
         private String senderName = "SlotSync · KL University";
         private int otpExpiryMinutes = 10;
         private int otpResendCooldownSeconds = 60;
+        private String brevoApiKey = "";
+        private String brevoApiUrl = "https://api.brevo.com/v3/smtp/email";
     }
 }
