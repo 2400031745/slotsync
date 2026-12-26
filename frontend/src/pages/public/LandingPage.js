@@ -503,7 +503,6 @@ export function LandingPage() {
             {config.site_tagline}
             {config.support_email
               && !String(config.support_email).toLowerCase().includes('@gmail.com')
-              && !String(config.support_email).includes('2400031745')
               ? ` · ${config.support_email}`
               : ''}
           </p>
