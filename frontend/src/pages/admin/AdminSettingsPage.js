@@ -37,7 +37,7 @@ export function AdminSettingsPage() {
             <li>• Waitlist Offer Window: <strong>15 min</strong> (configurable via env)</li>
             <li>• Reminder Lead Time: <strong>30 min</strong> before start</li>
             <li>• Queue Weights: Wait 40% · Urgency 30% · Misses 20% · Fairness 10%</li>
-            <li>• Migrations: Flyway (<code>V1</code>–<code>V5</code>)</li>
+            <li>• Migrations: Flyway (<code>V1</code>–<code>V6</code>)</li>
           </ul>
         </div>
       </div>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Building2, Calendar, MapPin, Users } from 'lucide-react';
 import { slotSyncApi } from '../../services/endpoints';
-import { useAuth } from '../../context/AuthContext';
+import { getHomePathForRole, useAuth } from '../../context/AuthContext';
 import { AmbientCanvas, GlassPublicHeader } from '../../components/common/GlassShell';
 
 // Stylized architectural coordinates matching KL University Green Fields, Vaddeswaram campus layout
@@ -95,7 +95,15 @@ export function CampusMapPage({ standalone = false }) {
               return (
                 <g
                   key={blk.building}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSelectedName(blk.building)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedName(blk.building);
+                    }
+                  }}
                   style={{ cursor: 'pointer' }}
                 >
                   <rect
@@ -222,7 +230,7 @@ export function CampusMapPage({ standalone = false }) {
       <GlassPublicHeader
         rightSlot={
           isAuthenticated ? (
-            <Link to={`/${(user?.role || 'student').toLowerCase()}/overview`} className="ss-btn-primary text-xs">Dashboard</Link>
+            <Link to={getHomePathForRole(user?.role)} className="ss-btn-primary text-xs">Dashboard</Link>
           ) : (
             <Link to="/login" className="ss-btn-primary text-xs">Sign In</Link>
           )

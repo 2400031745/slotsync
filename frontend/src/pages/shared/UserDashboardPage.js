@@ -130,7 +130,7 @@ export function UserDashboardPage({ variant = 'STUDENT' }) {
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {favorites.slice(0, 4).map((f) => (
-              <Link key={f.id} to={`${base}/resources/${f.id}`} className="rounded-2xl border border-cobalt/12 bg-white/75 px-3.5 py-2.5 text-xs hover:border-cobalt">
+              <Link key={f.id} to={`${base}/resources/${f.id}`} className="rounded-2xl border border-cobalt/15 bg-white/75 px-3.5 py-2.5 text-xs hover:border-cobalt">
                 <p className="font-extrabold text-cobalt-ink truncate">{f.name}</p>
                 <p className="text-[11px] text-slate-500">{f.building} · {f.code}</p>
               </Link>

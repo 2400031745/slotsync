@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { slotSyncApi } from '../../services/endpoints';
 import { QrPassModal } from '../../components/booking/QrPassModal';
@@ -14,11 +14,15 @@ export function CalendarPage() {
   const [bookings, setBookings] = useState([]);
   const [selected, setSelected] = useState(null);
 
-  useEffect(() => {
+  const loadBookings = useCallback(() => {
     slotSyncApi.getMyBookings({ tab: 'ALL', page: 0, size: 100 })
       .then((res) => setBookings(res.data?.data?.content || []))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    loadBookings();
+  }, [loadBookings]);
 
   const byDate = useMemo(() => {
     const map = {};
@@ -60,6 +64,8 @@ export function CalendarPage() {
       </div>
 
       <div className="ss-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <div className="min-w-[640px]">
         <div className="grid grid-cols-7 border-b border-surface-border bg-slate-50 text-center text-xs font-bold uppercase tracking-wide text-slate-500">
           {DAYS.map((d) => <div key={d} className="py-3">{d}</div>)}
         </div>
@@ -68,7 +74,9 @@ export function CalendarPage() {
             if (!day) return <div key={`empty-${idx}`} className="min-h-[96px] bg-slate-50/40 p-2" />;
             const key = `${year}-${pad(month + 1)}-${pad(day)}`;
             const items = byDate[key] || [];
-            const isToday = key === new Date().toISOString().slice(0, 10);
+            const now = new Date();
+            const localToday = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+            const isToday = key === localToday;
             return (
               <div key={key} className={`min-h-[104px] p-2 ${isToday ? 'bg-brand-lavender/35' : 'bg-white'}`}>
                 <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${isToday ? 'bg-brand-primary text-white' : 'text-slate-700'}`}>
@@ -99,13 +107,15 @@ export function CalendarPage() {
             );
           })}
         </div>
+          </div>
+        </div>
       </div>
 
       <QrPassModal
         booking={selected}
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
-        onUpdated={() => setSelected(null)}
+        onUpdated={() => { setSelected(null); loadBookings(); }}
       />
     </div>
   );

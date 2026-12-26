@@ -31,6 +31,8 @@ import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { DevStudioPage } from './pages/dev/DevStudioPage';
 import { CampusMapPage } from './pages/shared/CampusMapPage';
 import { ClubsEventsPage } from './pages/shared/ClubsEventsPage';
+import { FeedbackPage } from './pages/shared/FeedbackPage';
+import { AdminFeedbackPage } from './pages/admin/AdminFeedbackPage';
 
 function App() {
   return (
@@ -81,6 +83,7 @@ function App() {
                 <Route path="campus-map" element={<CampusMapPage />} />
                 <Route path="clubs-events" element={<ClubsEventsPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
+                <Route path="feedback" element={<FeedbackPage />} />
                 <Route path="profile" element={<ProfilePage />} />
               </Route>
 
@@ -103,6 +106,7 @@ function App() {
                 <Route path="campus-map" element={<CampusMapPage />} />
                 <Route path="clubs-events" element={<ClubsEventsPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
+                <Route path="feedback" element={<FeedbackPage />} />
                 <Route path="profile" element={<ProfilePage />} />
               </Route>
 
@@ -121,6 +125,7 @@ function App() {
                 <Route path="bookings" element={<AdminBookingsPage />} />
                 <Route path="users" element={<AdminUsersPage />} />
                 <Route path="waiting-list" element={<AdminWaitlistPage />} />
+                <Route path="feedback" element={<AdminFeedbackPage />} />
                 <Route path="analytics" element={<AdminAnalyticsPage />} />
                 <Route path="audit-logs" element={<AdminAuditLogsPage />} />
                 <Route path="settings" element={<AdminSettingsPage />} />

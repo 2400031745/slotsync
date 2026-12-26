@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { LandingPage } from './pages/public/LandingPage';
 import { LoginPage } from './pages/public/LoginPage';
 import { RegisterPage } from './pages/public/RegisterPage';
+import { FeedbackPage } from './pages/shared/FeedbackPage';
 import { ToastProvider } from './context/ToastContext';
 import { SiteConfigProvider } from './context/SiteConfigContext';
 import { StatusBadge } from './components/common/StatusBadge';
@@ -34,6 +35,7 @@ jest.mock('./services/endpoints', () => ({
   slotSyncApi: {
     getPublicStats: jest.fn(),
     getDepartments: jest.fn(),
+    getMyFeedback: jest.fn(),
   },
 }));
 
@@ -45,6 +47,9 @@ beforeEach(() => {
   });
   slotSyncApi.getDepartments.mockResolvedValue({
     data: { success: true, data: [{ id: 1, code: 'CSE', name: 'Computer Science' }] },
+  });
+  slotSyncApi.getMyFeedback.mockResolvedValue({
+    data: { success: true, data: { content: [] } },
   });
 });
 
@@ -100,5 +105,15 @@ describe('SlotSync Frontend Core Workflows', () => {
   test('status badge formats enum labels cleanly', () => {
     render(<StatusBadge value="PENDING_APPROVAL" />);
     expect(screen.getByText(/pending approval/i)).toBeInTheDocument();
+  });
+
+  test('feedback page renders categories, severity, and file upload control', async () => {
+    renderWithProviders(<FeedbackPage />);
+    expect(screen.getByText(/Feedback & Bug Reports/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Bug Report/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Severity/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/No feedback submitted yet/i)).toBeInTheDocument();
+    });
   });
 });

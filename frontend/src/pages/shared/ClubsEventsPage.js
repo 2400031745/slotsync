@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Calendar, CheckCircle2, MapPin, Plus, Sparkles, Users } from 'lucide-react';
 import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import { getHomePathForRole, useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Modal } from '../../components/common/Modal';
 import { EmptyState } from '../../components/common/UIPrimitives';
@@ -19,6 +19,7 @@ export function ClubsEventsPage({ standalone = false }) {
   const [events, setEvents] = useState([]);
   const [myBookings, setMyBookings] = useState([]);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [form, setForm] = useState({ title: '', description: '', bookingId: '', clubId: '', maxAttendees: 60, category: 'WORKSHOP' });
 
   const loadAll = useCallback(async () => {
@@ -62,6 +63,7 @@ export function ClubsEventsPage({ standalone = false }) {
 
   const submitEvent = async (e) => {
     e.preventDefault();
+    setPublishing(true);
     try {
       await slotSyncApi.createCampusEvent({
         title: form.title.trim(),
@@ -77,6 +79,8 @@ export function ClubsEventsPage({ standalone = false }) {
       loadAll();
     } catch (err) {
       toast.error(extractErrorMessage(err));
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -175,7 +179,12 @@ export function ClubsEventsPage({ standalone = false }) {
 
       <Modal open={publishOpen} onClose={() => setPublishOpen(false)} title="Publish Event From Booking" subtitle="Link a public KL campus event directly to one of your active reservations.">
         {myBookings.length === 0 ? (
-          <p className="py-4 text-sm text-slate-500">You don't have any upcoming confirmed/pending bookings to link yet. Reserve a room first!</p>
+          <div className="space-y-3 py-4 text-center">
+            <p className="text-sm text-slate-500">You don't have any upcoming confirmed/pending bookings to link yet. Reserve a room first!</p>
+            <Link to={user?.role === 'FACULTY' ? '/faculty/resources' : user?.role === 'STUDENT' ? '/student/resources' : '/explore'} className="ss-btn-primary text-xs">
+              Explore &amp; Book a Space
+            </Link>
+          </div>
         ) : (
           <form onSubmit={submitEvent} className="space-y-4">
             <div>
@@ -183,7 +192,7 @@ export function ClubsEventsPage({ standalone = false }) {
               <select className="ss-input" required value={form.bookingId} onChange={(e) => setForm({ ...form, bookingId: e.target.value })}>
                 <option value="">Select your booking...</option>
                 {myBookings.map((b) => (
-                  <option key={b.id} value={b.id}>{b.bookingReference} · {b.resourceName} ({formatDate(b.bookingDate)})</option>
+                  <option key={b.id} value={b.id}>{b.bookingReference} · {b.resourceName} ({formatDate(b.bookingDate)} · {b.status})</option>
                 ))}
               </select>
             </div>
@@ -191,9 +200,9 @@ export function ClubsEventsPage({ standalone = false }) {
               <label className="ss-label">Event Title</label>
               <input className="ss-input" required placeholder="e.g., ZeroOne Full-Stack Sprint" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="ss-label">KL SAC Club (optional)</label>
+                <label className="ss-label">KL SAC Club</label>
                 <select className="ss-input" value={form.clubId} onChange={(e) => setForm({ ...form, clubId: e.target.value })}>
                   <option value="">Independent</option>
                   {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -209,12 +218,18 @@ export function ClubsEventsPage({ standalone = false }) {
                   <option value="COMPETITION">Competition</option>
                 </select>
               </div>
+              <div>
+                <label className="ss-label">Max Seats</label>
+                <input type="number" min={1} max={5000} className="ss-input" value={form.maxAttendees} onChange={(e) => setForm({ ...form, maxAttendees: e.target.value })} required />
+              </div>
             </div>
             <div>
               <label className="ss-label">Description</label>
               <textarea rows={3} className="ss-input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
-            <button type="submit" className="ss-btn-primary w-full">Publish Event Live</button>
+            <button type="submit" disabled={publishing} className="ss-btn-primary w-full">
+              {publishing ? 'Publishing...' : 'Publish Event Live'}
+            </button>
           </form>
         )}
       </Modal>
@@ -228,7 +243,7 @@ export function ClubsEventsPage({ standalone = false }) {
       <GlassPublicHeader
         rightSlot={
           isAuthenticated ? (
-            <Link to={`/${(user?.role || 'student').toLowerCase()}/overview`} className="ss-btn-primary text-xs">Dashboard</Link>
+            <Link to={getHomePathForRole(user?.role)} className="ss-btn-primary text-xs">Dashboard</Link>
           ) : (
             <Link to="/login" className="ss-btn-primary text-xs">Sign In</Link>
           )

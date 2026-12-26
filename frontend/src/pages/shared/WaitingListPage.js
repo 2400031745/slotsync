@@ -104,7 +104,7 @@ export function WaitingListPage() {
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="rounded-xl bg-brand-lavender px-3.5 py-2 text-center">
                       <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Priority Score</p>
-                      <p className="font-mono text-lg font-extrabold text-brand-primary">{entry.priorityScore.toFixed(1)}</p>
+                      <p className="font-mono text-lg font-extrabold text-brand-primary">{(entry.priorityScore ?? 0).toFixed(1)}</p>
                     </div>
                     {entry.queuePosition && entry.status === 'WAITING' && (
                       <div className="rounded-xl bg-slate-100 px-3 py-2 text-center">
@@ -135,7 +135,7 @@ export function WaitingListPage() {
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
                   <span>
-                    Fairness Score: <strong>{entry.fairnessAdjustmentScore.toFixed(0)}</strong> · Prior Misses: <strong>{entry.previousFailedAttempts}</strong>
+                    Fairness Score: <strong>{(entry.fairnessAdjustmentScore ?? 0).toFixed(0)}</strong> · Prior Misses: <strong>{entry.previousFailedAttempts ?? 0}</strong>
                     {entry.acceptedBookingReference && (
                       <span className="ml-3 font-mono font-bold text-emerald-700">Booked: {entry.acceptedBookingReference}</span>
                     )}

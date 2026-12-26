@@ -15,8 +15,13 @@ export function QrPassModal({ booking, open, onClose, onUpdated }) {
   if (!booking) return null;
 
   const copyRef = () => {
-    navigator.clipboard?.writeText(booking.bookingReference);
-    toast.success('Booking reference copied.');
+    if (!navigator.clipboard?.writeText) {
+      toast.info(`Reference: ${booking.bookingReference}`);
+      return;
+    }
+    navigator.clipboard.writeText(booking.bookingReference)
+      .then(() => toast.success('Booking reference copied.'))
+      .catch(() => toast.info(`Reference: ${booking.bookingReference}`));
   };
 
   const handleCheckIn = async () => {

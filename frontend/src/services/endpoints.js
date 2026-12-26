@@ -54,6 +54,16 @@ export const slotSyncApi = {
   markNotificationRead: (id) => api.patch(`/notifications/${id}/read`),
   markAllNotificationsRead: () => api.patch('/notifications/read-all'),
 
+  // Feedback & Bug Reports (with persistent attachments)
+  submitFeedback: (formData) => api.post('/feedback', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  }),
+  getMyFeedback: (params) => api.get('/feedback/my', { params }),
+  getFeedbackAttachment: (id) => api.get(`/feedback/${id}/attachment`, { responseType: 'blob' }),
+  deleteFeedback: (id) => api.delete(`/feedback/${id}`),
+  getAdminFeedback: (params) => api.get('/admin/feedback', { params }),
+  updateFeedbackStatus: (id, payload) => api.patch(`/admin/feedback/${id}`, payload),
+
   // Admin
   getAdminDashboard: () => api.get('/admin/dashboard'),
   getAdminAnalytics: (period) => api.get('/admin/analytics', { params: { period } }),

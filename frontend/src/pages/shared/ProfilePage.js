@@ -72,7 +72,7 @@ export function ProfilePage() {
           </div>
           <div>
             <label htmlFor="pf-phone" className="ss-label">Phone Number</label>
-            <input id="pf-phone" className="ss-input" placeholder="+1 (555) 012-3456" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <input id="pf-phone" className="ss-input" placeholder="+91 98765 43210" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="pf-dept" className="ss-label">Department</label>
