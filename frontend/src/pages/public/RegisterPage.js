@@ -20,7 +20,7 @@ import { getHomePathForRole, useAuth } from '../../context/AuthContext';
 import { useSiteConfig } from '../../context/SiteConfigContext';
 import { useToast } from '../../context/ToastContext';
 import { slotSyncApi } from '../../services/endpoints';
-import api, { extractErrorMessage, setAccessToken } from '../../services/api';
+import api, { extractErrorMessage } from '../../services/api';
 import { getPasswordStrength } from '../../utils/formatters';
 
 const schema = z
@@ -43,7 +43,7 @@ const schema = z
   });
 
 export function RegisterPage() {
-  const { setUser } = useAuth();
+  const { establishSession } = useAuth();
   const { config } = useSiteConfig();
   const navigate = useNavigate();
   const toast = useToast();
@@ -151,8 +151,7 @@ export function RegisterPage() {
     try {
       const res = await slotSyncApi.verifyRegistrationOtp({ email: otpStage.email, otp: code });
       const payload = res.data?.data;
-      setAccessToken(payload.accessToken);
-      setUser(payload.user);
+      establishSession(payload);
       toast.success('Email verified! Welcome to SlotSync · KL University.');
       navigate(getHomePathForRole(payload.user.role), { replace: true });
     } catch (err) {

@@ -20,6 +20,10 @@ export function getHomePathForRole(role) {
   }
 }
 
+// Module-level deduplication prevents React StrictMode double-mounts or rapid remounts
+// from firing two concurrent refresh calls with the same rotating token (which would trigger reuse revocation).
+let activeRestorePromise = null;
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [accessToken, setTokenState] = useState(null);
@@ -31,21 +35,34 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const establishSession = useCallback((payload) => {
+    if (payload?.accessToken && payload?.user) {
+      setAccessToken(payload.accessToken);
+      setTokenState(payload.accessToken);
+      setUser(payload.user);
+    }
+  }, []);
+
   useEffect(() => {
     registerAuthClearedHandler(clearSession);
   }, [clearSession]);
 
-  // Silent session restore using HttpOnly refresh cookie (no localStorage)
+  // Silent session restore using first-party HttpOnly refresh cookie (no localStorage)
   useEffect(() => {
     let active = true;
     async function restore() {
       try {
-        const res = await refreshClient.post('/auth/refresh');
+        if (!activeRestorePromise) {
+          activeRestorePromise = refreshClient.post('/auth/refresh')
+            .finally(() => {
+              // Allow future full-page reloads or retries after this call settles
+              setTimeout(() => { activeRestorePromise = null; }, 500);
+            });
+        }
+        const res = await activeRestorePromise;
         const payload = res.data?.data;
         if (active && payload?.accessToken && payload?.user) {
-          setAccessToken(payload.accessToken);
-          setTokenState(payload.accessToken);
-          setUser(payload.user);
+          establishSession(payload);
         }
       } catch {
         if (active) clearSession();
@@ -57,7 +74,7 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [clearSession]);
+  }, [clearSession, establishSession]);
 
   const login = useCallback(async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
@@ -106,6 +123,7 @@ export function AuthProvider({ children }) {
         register,
         logout,
         refreshProfile,
+        establishSession,
         setUser,
       }}
     >

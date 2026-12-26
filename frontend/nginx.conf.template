@@ -22,14 +22,20 @@ server {
         add_header Content-Type text/plain;
     }
 
-    # Reverse proxy backend REST API & uploads
+    # Same-origin reverse proxy for backend REST API, HttpOnly refresh cookies, & uploads
     location /api/ {
-        proxy_pass http://backend:8080/api/;
+        proxy_pass ${BACKEND_ORIGIN}/api/;
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        proxy_ssl_server_name on;
+        proxy_set_header Host $proxy_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_cookie_flags slotsync_refresh ${COOKIE_FLAGS};
+        proxy_buffer_size 16k;
+        proxy_buffers 4 16k;
+        proxy_read_timeout 60s;
         client_max_body_size 6M;
     }
 
@@ -40,8 +46,9 @@ server {
         try_files $uri =404;
     }
 
-    # SPA history fallback
+    # SPA history fallback (never cache index.html so deploys update immediately)
     location / {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
         try_files $uri $uri/ /index.html;
     }
 }

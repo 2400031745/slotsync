@@ -1,6 +1,12 @@
 import axios from 'axios';
 
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080/api';
+// In production builds (Docker / Railway), ALWAYS route through the same-origin Nginx /api proxy
+// so HttpOnly refresh cookies are 1st-party and NEVER blocked by Safari/Chrome/Brave/Incognito on reload.
+// Set REACT_APP_DIRECT_API=true only if intentionally bypassing the reverse proxy.
+const API_BASE_URL =
+  process.env.REACT_APP_ENVIRONMENT === 'production' && process.env.REACT_APP_DIRECT_API !== 'true'
+    ? '/api'
+    : (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080/api');
 
 // In-memory access token storage (NEVER localStorage or sessionStorage)
 let inMemoryAccessToken = null;

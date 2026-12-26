@@ -15,7 +15,9 @@ COPY tailwind.config.js postcss.config.js ./
 RUN npm run build
 
 FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx.conf.template /etc/nginx/slotsync.conf.template
+COPY 15-slotsync-proxy.sh /docker-entrypoint.d/15-slotsync-proxy.sh
+RUN chmod +x /docker-entrypoint.d/15-slotsync-proxy.sh
 COPY --from=builder /app/build /usr/share/nginx/html
 
 EXPOSE 80

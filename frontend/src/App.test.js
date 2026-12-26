@@ -61,6 +61,8 @@ jest.mock('./context/AuthContext', () => ({
     login: jest.fn(),
     register: jest.fn(),
     logout: jest.fn(),
+    establishSession: jest.fn(),
+    setUser: jest.fn(),
   }),
   getHomePathForRole: (r) => `/${(r || 'student').toLowerCase()}/overview`,
 }));
