@@ -310,18 +310,31 @@ export function RegisterPage() {
                 <MailCheck className="h-8 w-8" />
               </div>
 
-              <h1 className="text-2xl font-extrabold text-cobalt-ink">Verify your email</h1>
-              <p className="mt-2 text-sm text-slate-600">
-                Enter the 6-digit code sent to <strong className="text-cobalt">{otpStage.email}</strong>
-              </p>
+              {(() => {
+                const delivered = otpStage.deliveryMode === 'BREVO_HTTPS' || otpStage.deliveryMode === 'SMTP';
+                return (
+                  <>
+                    <h1 className="text-2xl font-extrabold text-cobalt-ink">
+                      {delivered ? 'Verify your email' : 'Verification email not sent'}
+                    </h1>
+                    <p className="mt-2 text-sm text-slate-600">
+                      {delivered ? (
+                        <>Enter the 6-digit code sent to <strong className="text-cobalt">{otpStage.email}</strong></>
+                      ) : (
+                        <>We could not email a code to <strong className="text-cobalt">{otpStage.email}</strong> yet.</>
+                      )}
+                    </p>
 
-              <div className={`mt-4 rounded-2xl border px-4 py-3 text-left text-xs font-medium ${
-                otpStage.deliveryMode === 'BREVO_HTTPS' || otpStage.deliveryMode === 'SMTP'
-                  ? 'border-radium/60 bg-radium/15 text-cobalt-deep'
-                  : 'border-amber-200 bg-amber-50 text-amber-800'
-              }`}>
-                {otpStage.deliveryMessage}
-              </div>
+                    <div className={`mt-4 rounded-2xl border px-4 py-3 text-left text-xs font-medium ${
+                      delivered
+                        ? 'border-radium/60 bg-radium/15 text-cobalt-deep'
+                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                    }`}>
+                      {otpStage.deliveryMessage}
+                    </div>
+                  </>
+                );
+              })()}
 
               {serverError && (
                 <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">

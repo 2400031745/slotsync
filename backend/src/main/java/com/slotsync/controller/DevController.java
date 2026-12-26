@@ -104,7 +104,10 @@ public class DevController {
                 "smtpConfigured", emailService.isSmtpConfigured(),
                 "provider", emailService.getDeliveryProvider(),
                 "senderMasked", emailService.getMaskedSenderAddress(),
-                "port", emailService.isBrevoConfigured() ? 443 : 587
+                "port", emailService.isBrevoConfigured() ? 443 : 587,
+                "lastDeliveryStatus", emailService.getLastDeliveryStatus(),
+                "lastDeliveryError", emailService.getLastDeliveryError(),
+                "lastDeliveryAt", emailService.getLastDeliveryAt()
         ));
     }
 

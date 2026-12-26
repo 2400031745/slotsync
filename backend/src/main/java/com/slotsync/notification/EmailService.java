@@ -34,6 +34,10 @@ public class EmailService {
     @Value("${spring.mail.password:}")
     private String mailPassword;
 
+    private volatile String lastDeliveryStatus = "NONE";
+    private volatile String lastDeliveryError = "";
+    private volatile String lastDeliveryAt = "";
+
     public EmailService(JavaMailSender mailSender, SlotSyncProperties properties, ObjectMapper objectMapper) {
         this.mailSender = mailSender;
         this.properties = properties;
@@ -83,6 +87,24 @@ public class EmailService {
         String domain = addr.substring(at);
         String prefix = local.length() <= 2 ? local.substring(0, 1) : local.substring(0, 2);
         return prefix + "***" + domain;
+    }
+
+    public String getLastDeliveryStatus() {
+        return lastDeliveryStatus;
+    }
+
+    public String getLastDeliveryError() {
+        return lastDeliveryError;
+    }
+
+    public String getLastDeliveryAt() {
+        return lastDeliveryAt;
+    }
+
+    private void recordOutcome(String status, String error) {
+        this.lastDeliveryStatus = status;
+        this.lastDeliveryError = error == null ? "" : error;
+        this.lastDeliveryAt = java.time.Instant.now().toString();
     }
 
     public record MailResult(boolean sent, String deliveryMode, String note) {}
@@ -141,6 +163,7 @@ public class EmailService {
             return sendViaSmtp(to, subject, html, label);
         }
         log.warn("No email delivery provider configured; {} could not be sent.", label);
+        recordOutcome("NOT_CONFIGURED", "Neither BREVO_API_KEY nor MAIL_PASSWORD is configured.");
         return new MailResult(
                 false,
                 "EMAIL_NOT_CONFIGURED",
@@ -152,6 +175,7 @@ public class EmailService {
         String sender = getSenderAddress();
         if (sender.isBlank()) {
             log.error("BREVO_API_KEY is set, but MAIL_FROM / MAIL_USERNAME is empty; cannot send {}.", label);
+            recordOutcome("BREVO_MISSING_SENDER", "BREVO_API_KEY is set, but MAIL_FROM / MAIL_USERNAME is blank.");
             return new MailResult(
                     false,
                     "EMAIL_NOT_CONFIGURED",
@@ -184,14 +208,22 @@ public class EmailService {
             int status = response.statusCode();
             if (status >= 200 && status < 300) {
                 log.info("Sent {} via Brevo HTTPS API (status {}) to {}", label, status, to);
+                recordOutcome("BREVO_HTTP_" + status, "");
                 return new MailResult(true, "BREVO_HTTPS",
                         "Verification code sent to " + to + ". Please check your inbox and spam folder.");
             }
-            log.error("Brevo HTTPS API rejected {} (status {}): {}", label, status, response.body());
+            String errBody = response.body() != null ? response.body() : "";
+            if (errBody.length() > 240) errBody = errBody.substring(0, 240);
+            // Strip any accidental key echo
+            String keyVal = properties.getMail().getBrevoApiKey();
+            if (keyVal != null && !keyVal.isBlank()) errBody = errBody.replace(keyVal.trim(), "[REDACTED]");
+            log.error("Brevo HTTPS API rejected {} (status {}): {}", label, status, errBody);
+            recordOutcome("BREVO_HTTP_" + status, errBody);
             return new MailResult(false, "EMAIL_ERROR",
                     "We could not deliver your verification code right now. Please try again in a moment.");
         } catch (Exception ex) {
             log.error("Failed sending {} via Brevo HTTPS API: {}", label, ex.getMessage());
+            recordOutcome("BREVO_EXCEPTION", ex.getClass().getSimpleName() + ": " + safeMsg(ex.getMessage()));
             return new MailResult(false, "EMAIL_ERROR",
                     "We could not deliver your verification code right now. Please try again in a moment.");
         }
@@ -208,13 +240,30 @@ public class EmailService {
             helper.setText(html, true);
             mailSender.send(msg);
             log.info("Sent {} via SMTP to {}", label, to);
+            recordOutcome("SMTP_OK", "");
             return new MailResult(true, "SMTP",
                     "Verification code sent to " + to + ". Please check your inbox and spam folder.");
         } catch (Exception ex) {
-            log.error("Failed sending {} via SMTP ({}): {}", label, ex.getClass().getSimpleName(), ex.getMessage());
+            log.error("Failed sending {} via SMTP ({}): {} (Hint: Railway Free/Trial/Hobby blocks outbound SMTP ports 25/465/587 — set BREVO_API_KEY to use HTTPS port 443.)",
+                    label, ex.getClass().getSimpleName(), ex.getMessage());
+            recordOutcome("SMTP_FAILED", ex.getClass().getSimpleName() + ": " + safeMsg(ex.getMessage())
+                    + " — Railway Free/Trial/Hobby blocks SMTP 587; set BREVO_API_KEY (xkeysib-...) in Railway Variables.");
             return new MailResult(false, "EMAIL_ERROR",
                     "We could not deliver your verification code right now. Please try again in a moment.");
         }
+    }
+
+    private String safeMsg(String msg) {
+        if (msg == null) return "";
+        String trimmed = msg.length() > 200 ? msg.substring(0, 200) : msg;
+        if (mailPassword != null && !mailPassword.isBlank()) {
+            trimmed = trimmed.replace(mailPassword, "[REDACTED]");
+        }
+        String key = properties.getMail().getBrevoApiKey();
+        if (key != null && !key.isBlank()) {
+            trimmed = trimmed.replace(key.trim(), "[REDACTED]");
+        }
+        return trimmed;
     }
 
     private String buildOtpHtml(String name, String heading, String intro, String otp, int expiryMinutes, String footerNote) {

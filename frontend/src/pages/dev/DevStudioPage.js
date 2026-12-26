@@ -200,9 +200,26 @@ export function DevStudioPage() {
           value={mailStatus?.emailConfigured ? (mailStatus?.provider === 'BREVO_HTTPS' ? 'BREVO' : 'SMTP') : 'SETUP'}
           subtext={mailStatus?.senderMasked || (mailStatus?.brevoConfigured ? 'HTTPS API (443)' : 'Not configured')}
           icon={Bell}
-          accent={mailStatus?.emailConfigured ? 'radium' : 'amber'}
+          accent={mailStatus?.brevoConfigured ? 'radium' : 'amber'}
         />
       </div>
+
+      {/* Live DEV-only Mail Diagnostic Banner */}
+      {mailStatus && (mailStatus.lastDeliveryError || (!mailStatus.brevoConfigured && mailStatus.smtpConfigured)) && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3.5 text-xs text-amber-900">
+          <p className="font-extrabold">
+            Mail Diagnostics ({mailStatus.provider} · port {mailStatus.port} · last status: {mailStatus.lastDeliveryStatus || 'NONE'})
+          </p>
+          {!mailStatus.brevoConfigured && mailStatus.smtpConfigured && (
+            <p className="mt-1">
+              SMTP port 587 is active without <code>BREVO_API_KEY</code>. On Railway Free/Trial/Hobby, outbound SMTP ports 25/465/587 are blocked — add <code>BREVO_API_KEY</code> (starting with <code>xkeysib-</code>) in Railway backend Variables.
+            </p>
+          )}
+          {mailStatus.lastDeliveryError && (
+            <p className="mt-1 font-mono text-[11px] break-all">{mailStatus.lastDeliveryError}</p>
+          )}
+        </div>
+      )}
 
       {/* Studio Tabs */}
       <div className="flex flex-wrap gap-2">
