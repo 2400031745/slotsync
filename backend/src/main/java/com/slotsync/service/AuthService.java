@@ -344,20 +344,29 @@ public class AuthService {
         return issueTokens(user, UUID.randomUUID().toString(), userAgent, ipAddress);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = SlotSyncException.class)
     public AuthTokens refresh(String rawRefreshToken, String userAgent, String ipAddress) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
             throw new SlotSyncException(HttpStatus.UNAUTHORIZED, "Refresh token is missing.");
         }
 
         String tokenHash = sha256Hex(rawRefreshToken);
-        RefreshToken stored = refreshTokenRepository.findByTokenHash(tokenHash)
+        RefreshToken stored = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(() -> new SlotSyncException(HttpStatus.UNAUTHORIZED, "Invalid refresh token."));
 
         Instant now = Instant.now();
 
-        // Reuse detection: if a previously rotated/revoked token is replayed, revoke the entire family
+        // Reuse detection with 10-second dual-tab grace window on genuinely rotated tokens.
+        // Beyond the grace window (or on explicitly revoked tokens without replacement), revoke the
+        // entire token family and commit the revocation (via noRollbackFor = SlotSyncException.class).
         if (stored.isRevoked()) {
+            boolean withinGrace = stored.getReplacedByHash() != null
+                    && stored.getRevokedAt() != null
+                    && stored.getRevokedAt().isAfter(now.minusSeconds(10));
+            if (withinGrace) {
+                throw new SlotSyncException(HttpStatus.CONFLICT,
+                        "Session refresh already in progress. Please retry.");
+            }
             refreshTokenRepository.revokeFamily(stored.getFamilyId(), now);
             auditLogService.record(stored.getUser(), "REFRESH_TOKEN_REUSE_DETECTED", "AUTH",
                     String.valueOf(stored.getUser().getId()),
@@ -369,7 +378,7 @@ public class AuthService {
         if (stored.getExpiresAt().isBefore(now)) {
             stored.setRevoked(true);
             stored.setRevokedAt(now);
-            refreshTokenRepository.save(stored);
+            refreshTokenRepository.saveAndFlush(stored);
             throw new SlotSyncException(HttpStatus.UNAUTHORIZED, "Session expired. Please sign in again.");
         }
 
@@ -386,7 +395,7 @@ public class AuthService {
         stored.setRevoked(true);
         stored.setRevokedAt(now);
         stored.setReplacedByHash(newHash);
-        refreshTokenRepository.save(stored);
+        refreshTokenRepository.saveAndFlush(stored);
 
         RefreshToken replacement = RefreshToken.builder()
                 .user(user)
