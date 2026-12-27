@@ -5,6 +5,7 @@ WORKDIR /app
 ARG REACT_APP_API_BASE_URL=/api
 ENV REACT_APP_API_BASE_URL=$REACT_APP_API_BASE_URL
 ENV REACT_APP_ENVIRONMENT=production
+ENV GENERATE_SOURCEMAP=false
 
 COPY package.json package-lock.json* ./
 RUN npm install --no-audit --no-fund --legacy-peer-deps
@@ -15,6 +16,7 @@ COPY tailwind.config.js postcss.config.js ./
 RUN npm run build
 
 FROM nginx:1.27-alpine
+COPY security-headers.conf /etc/nginx/security-headers.conf
 COPY nginx.conf.template /etc/nginx/slotsync.conf.template
 COPY 15-slotsync-proxy.sh /docker-entrypoint.d/15-slotsync-proxy.sh
 RUN chmod +x /docker-entrypoint.d/15-slotsync-proxy.sh
