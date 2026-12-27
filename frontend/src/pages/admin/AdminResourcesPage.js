@@ -39,6 +39,7 @@ export function AdminResourcesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [existingGallery, setExistingGallery] = useState([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -74,12 +75,14 @@ export function AdminResourcesPage() {
 
   const openCreate = () => {
     setEditingId(null);
+    setExistingGallery([]);
     setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id || '' });
     setModalOpen(true);
   };
 
   const openEdit = (r) => {
     setEditingId(r.id);
+    setExistingGallery(Array.isArray(r.galleryUrls) ? r.galleryUrls : []);
     setForm({
       name: r.name,
       code: r.code,
@@ -138,7 +141,10 @@ export function AdminResourcesPage() {
         facilities: form.facilitiesText.split(',').map((s) => s.trim()).filter(Boolean),
         bookingRules: form.bookingRules,
         imageUrl: form.imageUrl,
-        galleryUrls: form.imageUrl ? [form.imageUrl] : [],
+        galleryUrls: (() => {
+          const merged = form.imageUrl ? [form.imageUrl, ...existingGallery] : [...existingGallery];
+          return Array.from(new Set(merged.filter(Boolean)));
+        })(),
         minBookingMinutes: Number(form.minBookingMinutes),
         maxBookingMinutes: Number(form.maxBookingMinutes),
         slotIncrementMinutes: Number(form.slotIncrementMinutes),

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import { getHomePathForRole, useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { QrPassModal } from '../../components/booking/QrPassModal';
@@ -528,7 +528,7 @@ export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) 
       <GlassPublicHeader
         rightSlot={
           isAuthenticated ? (
-            <Link to={`/${(user?.role || 'student').toLowerCase()}/overview`} className="ss-btn-primary text-xs">Dashboard</Link>
+            <Link to={getHomePathForRole(user?.role)} className="ss-btn-primary text-xs">Dashboard</Link>
           ) : (
             <Link to="/login" className="ss-btn-primary text-xs">Sign In to Book</Link>
           )

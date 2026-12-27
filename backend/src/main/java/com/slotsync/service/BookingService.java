@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,6 +54,7 @@ public class BookingService {
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
     private final SiteSettingsService siteSettingsService;
+    private final Clock campusClock;
     private final SlotSyncMapper mapper;
 
     /**
@@ -73,7 +75,7 @@ public class BookingService {
         }
         LocalDateTime start = LocalDateTime.of(req.bookingDate(), req.startTime());
         LocalDateTime end = LocalDateTime.of(req.bookingDate(), req.endTime());
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(campusClock);
 
         int seatsRequested = resource.getBookingMode() == BookingMode.EXCLUSIVE
                 ? resource.getCapacity()
@@ -211,7 +213,7 @@ public class BookingService {
         // Lock parent Resource so freed capacity immediately and safely allocates to waiting list
         Resource resource = resourceRepository.findByIdForUpdate(preview.getResource().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
-        Booking booking = bookingRepository.findWithDetailsById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
 
         if (!booking.getStatus().isCancellable()) {
@@ -254,7 +256,7 @@ public class BookingService {
 
     @Transactional
     public BookingDto approveBooking(Long bookingId, User admin, String ipAddress) {
-        Booking booking = bookingRepository.findWithDetailsById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
         if (booking.getStatus() != BookingStatus.PENDING_APPROVAL) {
             throw new BadRequestException("Only bookings pending approval can be approved.");
@@ -286,7 +288,7 @@ public class BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
         Resource resource = resourceRepository.findByIdForUpdate(preview.getResource().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
-        Booking booking = bookingRepository.findWithDetailsById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
 
         if (booking.getStatus() != BookingStatus.PENDING_APPROVAL) {
@@ -312,12 +314,13 @@ public class BookingService {
                 "Rejected " + booking.getBookingReference() + ": " + req.reason(), ipAddress);
 
         waitingListService.promoteNextForWindow(resource, booking.getStartDateTime(), booking.getEndDateTime());
+        campusHubService.handleBookingCancelled(booking.getId());
         return mapper.toBookingDto(booking);
     }
 
     @Transactional
     public BookingDto checkInByQr(String qrToken, User actor, String ipAddress) {
-        Booking booking = bookingRepository.findByQrToken(qrToken.trim())
+        Booking booking = bookingRepository.findByQrTokenForUpdate(qrToken.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Invalid QR check-in token."));
 
         boolean isOwner = booking.getUser().getId().equals(actor.getId());
@@ -327,6 +330,21 @@ public class BookingService {
         }
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new BadRequestException("Only confirmed bookings can be checked in.");
+        }
+
+        // Enforce check-in window strictly in campus time (IST): [start - 15 min, end]
+        LocalDateTime now = LocalDateTime.now(campusClock);
+        LocalDateTime earliest = booking.getStartDateTime().minusMinutes(15);
+        LocalDateTime latest = booking.getEndDateTime();
+        if (now.isBefore(earliest)) {
+            throw new BadRequestException(
+                    "Check-in opens 15 minutes before the slot starts (from "
+                            + earliest.toLocalDate() + " " + earliest.toLocalTime() + " IST).");
+        }
+        if (now.isAfter(latest)) {
+            throw new BadRequestException(
+                    "The check-in window for this reservation closed at "
+                            + latest.toLocalDate() + " " + latest.toLocalTime() + " IST.");
         }
 
         booking.setStatus(BookingStatus.CHECKED_IN);

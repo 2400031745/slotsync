@@ -144,19 +144,21 @@ public class AuthService {
      * Step 2 of OTP Registration: constant-time verifies 6-digit OTP, creates verified User,
      * deletes pending record, dispatches welcome email, and issues JWT + HttpOnly refresh cookie.
      */
-    @Transactional
+    @Transactional(noRollbackFor = SlotSyncException.class)
     public AuthTokens verifyRegistrationOtp(VerifyOtpRequest req, String userAgent, String ipAddress) {
         String normalizedEmail = req.email().trim().toLowerCase();
-        PendingRegistration pending = pendingRegistrationRepository.findByEmailIgnoreCase(normalizedEmail)
+        PendingRegistration pending = pendingRegistrationRepository.findByEmailForUpdate(normalizedEmail)
                 .orElseThrow(() -> new BadRequestException("No pending verification found for this email. Please register again."));
 
         Instant now = Instant.now();
         if (pending.getExpiresAt().isBefore(now)) {
             pendingRegistrationRepository.delete(pending);
+            pendingRegistrationRepository.flush();
             throw new SlotSyncException(HttpStatus.GONE, "Your verification code has expired. Please register again.");
         }
         if (pending.getAttempts() >= pending.getMaxAttempts()) {
             pendingRegistrationRepository.delete(pending);
+            pendingRegistrationRepository.flush();
             throw new SlotSyncException(HttpStatus.TOO_MANY_REQUESTS,
                     "Too many invalid OTP attempts. Please restart registration.");
         }
@@ -165,8 +167,14 @@ public class AuthService {
         byte[] supplied = pending.getOtpHash().getBytes(StandardCharsets.UTF_8);
         if (!MessageDigest.isEqual(expected, supplied)) {
             pending.setAttempts(pending.getAttempts() + 1);
-            pendingRegistrationRepository.save(pending);
             int remaining = Math.max(0, pending.getMaxAttempts() - pending.getAttempts());
+            if (remaining == 0) {
+                pendingRegistrationRepository.delete(pending);
+                pendingRegistrationRepository.flush();
+                throw new SlotSyncException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Too many invalid OTP attempts. Please restart registration.");
+            }
+            pendingRegistrationRepository.saveAndFlush(pending);
             throw new BadRequestException("Invalid verification code. " + remaining + " attempt(s) remaining.");
         }
 
@@ -240,7 +248,19 @@ public class AuthService {
     public String requestPasswordReset(ForgotPasswordRequest req, String ipAddress) {
         String email = req.email().trim().toLowerCase();
         int expiryMin = Math.max(2, properties.getMail().getOtpExpiryMinutes());
+        int cooldownSec = Math.max(15, properties.getMail().getOtpResendCooldownSeconds());
+        Instant now = Instant.now();
         userRepository.findByEmailIgnoreCase(email).ifPresent(user -> {
+            // Non-enumerating per-email cooldown (60s) & daily cap (5/24h)
+            long dailyCount = passwordResetOtpRepository.countByEmailIgnoreCaseAndCreatedAtAfter(
+                    email, now.minusSeconds(86_400));
+            boolean inCooldown = passwordResetOtpRepository.findTopByEmailIgnoreCaseOrderByCreatedAtDesc(email)
+                    .map(latest -> latest.getCreatedAt().isAfter(now.minusSeconds(cooldownSec)))
+                    .orElse(false);
+            if (dailyCount >= 5 || inCooldown) {
+                log.info("Skipped password reset OTP issue due to cooldown/daily cap for {}", email);
+                return;
+            }
             String otp = generateSixDigitOtp();
             passwordResetOtpRepository.save(PasswordResetOtp.builder()
                     .email(email)
@@ -248,7 +268,7 @@ public class AuthService {
                     .attempts(0)
                     .maxAttempts(5)
                     .used(false)
-                    .expiresAt(Instant.now().plusSeconds(expiryMin * 60L))
+                    .expiresAt(now.plusSeconds(expiryMin * 60L))
                     .build());
             emailService.sendPasswordResetOtp(email, otp, expiryMin);
         });
@@ -259,17 +279,17 @@ public class AuthService {
                 : "Email delivery is temporarily unavailable. Please try again later or contact campus support.";
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = SlotSyncException.class)
     public void resetPasswordWithOtp(ResetPasswordWithOtpRequest req, String ipAddress) {
         String email = req.email().trim().toLowerCase();
-        PasswordResetOtp record = passwordResetOtpRepository
-                .findTopByEmailIgnoreCaseAndUsedFalseOrderByCreatedAtDesc(email)
+        PasswordResetOtp record = passwordResetOtpRepository.findActiveByEmailForUpdate(email).stream()
+                .findFirst()
                 .orElseThrow(() -> new BadRequestException("Invalid or expired reset code."));
 
         Instant now = Instant.now();
         if (record.getExpiresAt().isBefore(now) || record.getAttempts() >= record.getMaxAttempts()) {
             record.setUsed(true);
-            passwordResetOtpRepository.save(record);
+            passwordResetOtpRepository.saveAndFlush(record);
             throw new SlotSyncException(HttpStatus.GONE, "This reset code has expired. Please request a new one.");
         }
 
@@ -277,8 +297,15 @@ public class AuthService {
         byte[] supplied = record.getOtpHash().getBytes(StandardCharsets.UTF_8);
         if (!MessageDigest.isEqual(expected, supplied)) {
             record.setAttempts(record.getAttempts() + 1);
-            passwordResetOtpRepository.save(record);
-            throw new BadRequestException("Invalid reset code.");
+            int remaining = Math.max(0, record.getMaxAttempts() - record.getAttempts());
+            if (remaining == 0) {
+                record.setUsed(true);
+                passwordResetOtpRepository.saveAndFlush(record);
+                throw new SlotSyncException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Too many invalid reset attempts. Please request a new code.");
+            }
+            passwordResetOtpRepository.saveAndFlush(record);
+            throw new BadRequestException("Invalid reset code. " + remaining + " attempt(s) remaining.");
         }
 
         User user = userRepository.findByEmailIgnoreCase(email)
@@ -317,20 +344,29 @@ public class AuthService {
         return issueTokens(user, UUID.randomUUID().toString(), userAgent, ipAddress);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = SlotSyncException.class)
     public AuthTokens refresh(String rawRefreshToken, String userAgent, String ipAddress) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
             throw new SlotSyncException(HttpStatus.UNAUTHORIZED, "Refresh token is missing.");
         }
 
         String tokenHash = sha256Hex(rawRefreshToken);
-        RefreshToken stored = refreshTokenRepository.findByTokenHash(tokenHash)
+        RefreshToken stored = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(() -> new SlotSyncException(HttpStatus.UNAUTHORIZED, "Invalid refresh token."));
 
         Instant now = Instant.now();
 
-        // Reuse detection: if a previously rotated/revoked token is replayed, revoke the entire family
+        // Reuse detection with 10-second dual-tab grace window on genuinely rotated tokens.
+        // Beyond the grace window (or on explicitly revoked tokens without replacement), revoke the
+        // entire token family and commit the revocation (via noRollbackFor = SlotSyncException.class).
         if (stored.isRevoked()) {
+            boolean withinGrace = stored.getReplacedByHash() != null
+                    && stored.getRevokedAt() != null
+                    && stored.getRevokedAt().isAfter(now.minusSeconds(10));
+            if (withinGrace) {
+                throw new SlotSyncException(HttpStatus.CONFLICT,
+                        "Session refresh already in progress. Please retry.");
+            }
             refreshTokenRepository.revokeFamily(stored.getFamilyId(), now);
             auditLogService.record(stored.getUser(), "REFRESH_TOKEN_REUSE_DETECTED", "AUTH",
                     String.valueOf(stored.getUser().getId()),
@@ -342,7 +378,7 @@ public class AuthService {
         if (stored.getExpiresAt().isBefore(now)) {
             stored.setRevoked(true);
             stored.setRevokedAt(now);
-            refreshTokenRepository.save(stored);
+            refreshTokenRepository.saveAndFlush(stored);
             throw new SlotSyncException(HttpStatus.UNAUTHORIZED, "Session expired. Please sign in again.");
         }
 
@@ -359,7 +395,7 @@ public class AuthService {
         stored.setRevoked(true);
         stored.setRevokedAt(now);
         stored.setReplacedByHash(newHash);
-        refreshTokenRepository.save(stored);
+        refreshTokenRepository.saveAndFlush(stored);
 
         RefreshToken replacement = RefreshToken.builder()
                 .user(user)

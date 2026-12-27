@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -57,6 +58,7 @@ public class WaitingListService {
     private final AuditLogService auditLogService;
     private final SiteSettingsService siteSettingsService;
     private final SlotSyncProperties properties;
+    private final Clock campusClock;
     private final SlotSyncMapper mapper;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -67,7 +69,7 @@ public class WaitingListService {
         if (!start.isBefore(end)) {
             throw new BadRequestException("Requested end time must be after start time.");
         }
-        if (start.isBefore(LocalDateTime.now())) {
+        if (start.isBefore(LocalDateTime.now(campusClock))) {
             throw new BadRequestException("Cannot join the waiting list for a past time slot.");
         }
 
@@ -199,7 +201,7 @@ public class WaitingListService {
      * Atomically accepts a temporary waiting-list offer and converts it into a confirmed/pending Booking.
      * Serializes on the parent Resource row lock to guarantee zero double allocation.
      */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = SlotSyncException.class)
     public BookingDto acceptOffer(Long entryId, User actor, String ipAddress) {
         WaitingListEntry preview = waitingListRepository.findWithDetailsById(entryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Waiting-list entry not found."));
@@ -299,7 +301,7 @@ public class WaitingListService {
         Map<Long, WaitingListEntry> byId = new HashMap<>();
         List<WaitingCandidate> candidates = new ArrayList<>();
         for (WaitingListEntry e : eligible) {
-            if (e.getStartDateTime().isBefore(LocalDateTime.now())) {
+            if (e.getStartDateTime().isBefore(LocalDateTime.now(campusClock))) {
                 e.setStatus(WaitingListStatus.EXPIRED);
                 e.setActiveKey(null);
                 waitingListRepository.save(e);
@@ -427,7 +429,7 @@ public class WaitingListService {
         );
         return conflictDetectionAlgorithm.evaluate(
                 target.getStartDateTime(), target.getEndDateTime(), target.getSeatsRequested(),
-                rules, window, occupied, blocks, LocalDateTime.now());
+                rules, window, occupied, blocks, LocalDateTime.now(campusClock));
     }
 
     private int computeQueuePosition(WaitingListEntry entry) {
@@ -443,7 +445,7 @@ public class WaitingListService {
     }
 
     private long countRecentBookings(Long userId) {
-        LocalDateTime thirtyDaysAgo = LocalDateTime.now().minusDays(30);
+        LocalDateTime thirtyDaysAgo = LocalDateTime.now(campusClock).minusDays(30);
         return bookingRepository.countByUserIdAndStatusInAndStartDateTimeAfter(
                 userId, FAIRNESS_STATUSES, thirtyDaysAgo);
     }

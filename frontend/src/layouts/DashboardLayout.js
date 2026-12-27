@@ -55,6 +55,7 @@ function getNavSections(role) {
           { to: '/admin/users', label: 'Users & Role Control', icon: Users },
           { to: '/admin/waiting-list', label: 'Waiting List', icon: Clock },
           { to: '/admin/feedback', label: 'Feedback & Bugs', icon: MessageSquarePlus },
+          { to: '/admin/notifications', label: 'Notifications', icon: Bell, showUnread: true },
           { to: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldCheck },
           { to: '/admin/settings', label: 'System Info', icon: Settings },
         ],
@@ -72,6 +73,7 @@ function getNavSections(role) {
           { to: '/admin/users', label: 'User Management', icon: Users },
           { to: '/admin/waiting-list', label: 'Waiting List', icon: Clock },
           { to: '/admin/feedback', label: 'Feedback & Bugs', icon: MessageSquarePlus },
+          { to: '/admin/notifications', label: 'Notifications', icon: Bell, showUnread: true },
           { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
           { to: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldCheck },
           { to: '/admin/settings', label: 'Settings', icon: Settings },
@@ -162,7 +164,7 @@ export function DashboardLayout() {
     .toUpperCase();
 
   const isStaff = role === 'ADMIN' || role === 'DEV';
-  const notifRoute = isStaff ? '/admin/overview' : `/${role.toLowerCase()}/notifications`;
+  const notifRoute = isStaff ? '/admin/notifications' : `/${role.toLowerCase()}/notifications`;
   const profileRoute = isStaff ? '/admin/settings' : `/${role.toLowerCase()}/profile`;
 
   return (
@@ -349,20 +351,18 @@ export function DashboardLayout() {
 
             <div className="flex items-center gap-2.5">
               <StatusBadge value={role} />
-              {!isStaff && (
-                <Link
-                  to={notifRoute}
-                  className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-cobalt/15 bg-white/80 text-cobalt transition-all hover:bg-cobalt hover:text-white"
-                  aria-label="Notifications"
-                >
-                  <Bell className="h-4 w-4" />
-                  {unreadCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-radium px-1 text-[9px] font-extrabold text-cobalt-deep">
-                      {unreadCount > 9 ? '9+' : unreadCount}
-                    </span>
-                  )}
-                </Link>
-              )}
+              <Link
+                to={notifRoute}
+                className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-cobalt/15 bg-white/80 text-cobalt transition-all hover:bg-cobalt hover:text-white"
+                aria-label="Notifications"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-radium px-1 text-[9px] font-extrabold text-cobalt-deep">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </Link>
               <Link
                 to={profileRoute}
                 className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cobalt to-cobalt-bright text-xs font-extrabold text-radium shadow-sm transition-transform hover:scale-105"

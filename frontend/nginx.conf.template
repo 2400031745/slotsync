@@ -5,12 +5,6 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
-    # Security headers
-    add_header X-Frame-Options "DENY" always;
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-    add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
-
     gzip on;
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml image/svg+xml;
     gzip_min_length 1024;
@@ -18,6 +12,7 @@ server {
     # Lightweight Nginx health check
     location = /healthz {
         access_log off;
+        include /etc/nginx/security-headers.conf;
         return 200 "OK\n";
         add_header Content-Type text/plain;
     }
@@ -37,17 +32,24 @@ server {
         proxy_buffers 4 16k;
         proxy_read_timeout 60s;
         client_max_body_size 6M;
+        # Backend sets API headers; avoid duplicate conflicting CSP on binary/JSON responses
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     }
 
     # Cache static hashed assets
     location ~* \.(js|css|png|jpg|jpeg|webp|svg|ico|woff2?)$ {
         expires 30d;
+        include /etc/nginx/security-headers.conf;
         add_header Cache-Control "public, immutable";
         try_files $uri =404;
     }
 
     # SPA history fallback (never cache index.html so deploys update immediately)
     location / {
+        include /etc/nginx/security-headers.conf;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
         try_files $uri $uri/ /index.html;
     }
