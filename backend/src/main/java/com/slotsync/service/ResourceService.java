@@ -387,6 +387,7 @@ public class ResourceService {
 
     private void applySchedules(Resource resource, List<ScheduleRequest> requests) {
         scheduleRepository.deleteByResourceId(resource.getId());
+        scheduleRepository.flush();
         List<ResourceSchedule> toSave = new ArrayList<>();
         if (requests == null || requests.isEmpty()) {
             for (DayOfWeek day : DayOfWeek.values()) {
