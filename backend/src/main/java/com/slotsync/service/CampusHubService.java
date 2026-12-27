@@ -142,8 +142,8 @@ public class CampusHubService {
         if (!booking.getUser().getId().equals(user.getId()) && !user.getRole().isStaffOrAbove()) {
             throw new SlotSyncException(HttpStatus.FORBIDDEN, "You can only publish events for your own bookings.");
         }
-        if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.REJECTED) {
-            throw new BadRequestException("Cannot publish an event for a cancelled or rejected booking.");
+        if (booking.getStatus() != BookingStatus.CONFIRMED && booking.getStatus() != BookingStatus.CHECKED_IN) {
+            throw new BadRequestException("Only confirmed bookings can be published as campus events (pending approval bookings must be approved first).");
         }
         if (eventRepository.findByBookingId(booking.getId()).isPresent()) {
             throw new SlotSyncException(HttpStatus.CONFLICT, "This booking already has a published campus event.");
@@ -183,7 +183,7 @@ public class CampusHubService {
 
     @Transactional
     public EventDto toggleEventRsvp(Long eventId, User user) {
-        CampusEvent event = eventRepository.findById(eventId)
+        CampusEvent event = eventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Campus event not found."));
         if (!"PUBLISHED".equals(event.getStatus())) {
             throw new BadRequestException("This event is no longer accepting RSVPs.");

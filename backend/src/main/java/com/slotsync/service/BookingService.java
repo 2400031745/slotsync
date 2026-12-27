@@ -213,7 +213,7 @@ public class BookingService {
         // Lock parent Resource so freed capacity immediately and safely allocates to waiting list
         Resource resource = resourceRepository.findByIdForUpdate(preview.getResource().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
-        Booking booking = bookingRepository.findWithDetailsById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
 
         if (!booking.getStatus().isCancellable()) {
@@ -256,7 +256,7 @@ public class BookingService {
 
     @Transactional
     public BookingDto approveBooking(Long bookingId, User admin, String ipAddress) {
-        Booking booking = bookingRepository.findWithDetailsById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
         if (booking.getStatus() != BookingStatus.PENDING_APPROVAL) {
             throw new BadRequestException("Only bookings pending approval can be approved.");
@@ -288,7 +288,7 @@ public class BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
         Resource resource = resourceRepository.findByIdForUpdate(preview.getResource().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
-        Booking booking = bookingRepository.findWithDetailsById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
 
         if (booking.getStatus() != BookingStatus.PENDING_APPROVAL) {
@@ -314,6 +314,7 @@ public class BookingService {
                 "Rejected " + booking.getBookingReference() + ": " + req.reason(), ipAddress);
 
         waitingListService.promoteNextForWindow(resource, booking.getStartDateTime(), booking.getEndDateTime());
+        campusHubService.handleBookingCancelled(booking.getId());
         return mapper.toBookingDto(booking);
     }
 
