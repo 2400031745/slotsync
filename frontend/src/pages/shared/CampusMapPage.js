@@ -6,17 +6,24 @@ import { slotSyncApi } from '../../services/endpoints';
 import { getHomePathForRole, useAuth } from '../../context/AuthContext';
 import { AmbientCanvas, GlassPublicHeader } from '../../components/common/GlassShell';
 
-// Stylized architectural coordinates matching KL University Green Fields, Vaddeswaram campus layout
+// Stylized architectural coordinates covering KL University Green Fields, Vaddeswaram campus layout
 const CAMPUS_BLOCKS = [
-  { building: 'C-Block', short: 'C-BLOCK', subtitle: 'CSE · CODE AI · Rose Hall', x: 110, y: 115, w: 155, h: 90 },
-  { building: 'R&D Block', short: 'R&D BLOCK', subtitle: '5G · VLSI · ACIC · Jasmine Hall', x: 325, y: 80, w: 170, h: 95 },
-  { building: 'Central Block', short: 'CENTRAL', subtitle: 'Peacock Hall · AV Desk', x: 250, y: 215, w: 155, h: 85 },
-  { building: 'Central Library', short: 'LIBRARY', subtitle: 'KOHA/RFID · 2,700 Pods', x: 465, y: 215, w: 150, h: 80 },
-  { building: 'KLBS Block', short: 'KLBS', subtitle: 'Business School Amphitheater', x: 60, y: 245, w: 145, h: 80 },
-  { building: 'M-Block', short: 'M-BLOCK', subtitle: 'Mechanical & Fab Lab', x: 560, y: 95, w: 140, h: 80 },
-  { building: 'SAC Complex', short: 'SAC HUB', subtitle: '24+ Clubs · eSports Studio', x: 145, y: 345, w: 155, h: 78 },
-  { building: 'OAT Grounds', short: 'OAT (4,500)', subtitle: 'Open Air Theatre · Fests', x: 345, y: 335, w: 165, h: 92 },
-  { building: 'Indoor Stadium', short: 'STADIUM', subtitle: '8 Badminton Courts · Gym', x: 550, y: 335, w: 150, h: 82 },
+  { building: 'C-Block', short: 'C-BLOCK', subtitle: 'CSE · CODE · Rose · C-400', x: 32, y: 55, w: 132, h: 78 },
+  { building: 'R&D Block', short: 'R&D BLOCK', subtitle: 'Conv. 2,000 · CIF · 5G · VLSI', x: 182, y: 40, w: 148, h: 86 },
+  { building: 'FED Block', short: 'FED BLOCK', subtitle: '550 Hall · Physics · IT Lab', x: 348, y: 42, w: 132, h: 78 },
+  { building: 'M-Block', short: 'M-BLOCK', subtitle: 'Mech · Fab · Robotics', x: 498, y: 42, w: 118, h: 78 },
+  { building: 'E-Block (EEE)', short: 'E-BLOCK', subtitle: 'EEE Power & Smart Grid', x: 632, y: 42, w: 100, h: 78 },
+  { building: 'KLBS Block', short: 'KLBS', subtitle: 'Business Amphitheater', x: 32, y: 162, w: 116, h: 76 },
+  { building: 'Central Block', short: 'CENTRAL', subtitle: '1,500 Aud · Peacock · Media', x: 166, y: 158, w: 148, h: 82 },
+  { building: 'Central Library', short: 'LIBRARY', subtitle: 'Digital Hall · KOHA Pods', x: 332, y: 158, w: 136, h: 80 },
+  { building: 'Civil Block', short: 'CIVIL', subtitle: 'Structural & Geotech Lab', x: 486, y: 158, w: 116, h: 76 },
+  { building: 'BT & Life Sciences', short: 'BIOTECH', subtitle: 'Genetic & Bioprocess Lab', x: 618, y: 158, w: 114, h: 76 },
+  { building: 'Law & Arch Wing', short: 'LAW / ARCH', subtitle: 'Moot Court · Design Studio', x: 32, y: 274, w: 142, h: 76 },
+  { building: 'Pharmacy Wing', short: 'PHARMACY', subtitle: 'PCI Formulation & Labs', x: 192, y: 274, w: 128, h: 76 },
+  { building: 'SAC Complex', short: 'SAC HUB', subtitle: 'eSports · Dance · 24+ Clubs', x: 338, y: 274, w: 136, h: 76 },
+  { building: 'OAT Grounds', short: 'OAT (4,500)', subtitle: 'Open Air Theatre · Fests', x: 492, y: 272, w: 126, h: 78 },
+  { building: 'Indoor Stadium', short: 'STADIUM', subtitle: 'Badminton · TT · Cybex Gym', x: 634, y: 272, w: 98, h: 78 },
+  { building: 'Sports Grounds', short: 'GROUNDS', subtitle: 'Cricket · Football · Basketball', x: 240, y: 368, w: 280, h: 58 },
 ];
 
 export function CampusMapPage({ standalone = false }) {
@@ -82,10 +89,12 @@ export function CampusMapPage({ standalone = false }) {
             <rect x="10" y="10" width="740" height="450" rx="28" fill="rgba(238,244,255,0.68)" stroke="rgba(0,71,171,0.14)" strokeWidth="1.5" />
 
             {/* Stylized Green Fields Campus Roads / Walkways */}
-            <path d="M 40 205 L 720 205" stroke="url(#klRoad)" strokeWidth="14" strokeLinecap="round" />
-            <path d="M 40 318 L 720 318" stroke="url(#klRoad)" strokeWidth="12" strokeLinecap="round" />
-            <path d="M 308 40 L 308 430" stroke="url(#klRoad)" strokeWidth="14" strokeLinecap="round" />
-            <path d="M 530 40 L 530 430" stroke="url(#klRoad)" strokeWidth="10" strokeLinecap="round" />
+            <path d="M 28 140 L 732 140" stroke="url(#klRoad)" strokeWidth="10" strokeLinecap="round" />
+            <path d="M 28 256 L 732 256" stroke="url(#klRoad)" strokeWidth="10" strokeLinecap="round" />
+            <path d="M 28 358 L 732 358" stroke="url(#klRoad)" strokeWidth="8" strokeLinecap="round" />
+            <path d="M 164 30 L 164 430" stroke="url(#klRoad)" strokeWidth="10" strokeLinecap="round" />
+            <path d="M 326 30 L 326 430" stroke="url(#klRoad)" strokeWidth="10" strokeLinecap="round" />
+            <path d="M 484 30 L 484 430" stroke="url(#klRoad)" strokeWidth="8" strokeLinecap="round" />
 
             {/* Clickable Building Blocks */}
             {CAMPUS_BLOCKS.map((blk) => {
@@ -124,20 +133,20 @@ export function CampusMapPage({ standalone = false }) {
                     fill={isBusy ? '#1462E8' : '#24F08E'}
                   />
                   <text
-                    x={blk.x + 14}
-                    y={blk.y + 34}
+                    x={blk.x + 12}
+                    y={blk.y + 30}
                     fill={isSelected ? '#FFFFFF' : '#08172E'}
-                    fontSize="13"
+                    fontSize="11.5"
                     fontWeight="800"
                     fontFamily="Plus Jakarta Sans, sans-serif"
                   >
                     {blk.short}
                   </text>
                   <text
-                    x={blk.x + 14}
-                    y={blk.y + 53}
+                    x={blk.x + 12}
+                    y={blk.y + 46}
                     fill={isSelected ? '#DCEBFF' : '#64748B'}
-                    fontSize="10"
+                    fontSize="8.8"
                     fontWeight="600"
                     fontFamily="Plus Jakarta Sans, sans-serif"
                   >

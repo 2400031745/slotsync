@@ -85,7 +85,7 @@ class PdfAuditIntegrationTest {
         mockMvc.perform(get("/api/ready"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.database").value("UP"))
-                .andExpect(jsonPath("$.data.migrations.latestVersion").value("8"))
+                .andExpect(jsonPath("$.data.migrations.latestVersion").value("9"))
                 .andExpect(jsonPath("$.data.schedulers.length()").value(4));
 
         // Malformed JSON and invalid path/query types return 400 instead of 500
