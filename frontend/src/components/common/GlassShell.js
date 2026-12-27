@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Logo } from './Logo';
+import { ThemeToggle } from './ThemeToggle';
 import { AmbientCanvas } from './AmbientCanvas';
 import { useSiteConfig } from '../../context/SiteConfigContext';
 
@@ -17,6 +18,7 @@ export function GlassPublicHeader({ rightSlot }) {
           </Link>
         </div>
         <div className="flex items-center gap-2.5">
+          <ThemeToggle />
           {rightSlot || (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-cobalt-ice/70 px-3 py-1 text-[11px] font-bold text-cobalt">
               <ShieldCheck className="h-3.5 w-3.5 text-radium-deep" /> Liquid Glass Edition

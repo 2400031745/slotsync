@@ -75,7 +75,9 @@ slotsync:
   jwt:
     secret: ${JWT_SECRET:}
     access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
-    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:28800000}
+    idle-timeout-ms: ${SESSION_IDLE_TIMEOUT_MS:900000}
+    absolute-timeout-ms: ${SESSION_ABSOLUTE_TIMEOUT_MS:28800000}
     issuer: slotsync-api
   cookie:
     name: slotsync_refresh

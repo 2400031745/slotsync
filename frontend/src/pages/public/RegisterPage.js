@@ -15,6 +15,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { Logo } from '../../components/common/Logo';
+import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { AmbientCanvas } from '../../components/common/AmbientCanvas';
 import { getHomePathForRole, useAuth } from '../../context/AuthContext';
 import { useSiteConfig } from '../../context/SiteConfigContext';
@@ -189,9 +190,12 @@ export function RegisterPage() {
   return (
     <AmbientCanvas className="px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-2xl">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between gap-2">
           <Link to="/"><Logo siteName={config.site_name} /></Link>
-          <Link to="/login" className="ss-btn-secondary px-4 py-2 text-xs">Sign In</Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link to="/login" className="ss-btn-secondary px-4 py-2 text-xs">Sign In</Link>
+          </div>
         </div>
 
         <AnimatePresence mode="wait">

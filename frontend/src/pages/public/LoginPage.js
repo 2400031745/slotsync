@@ -1,16 +1,50 @@
-import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion } from 'framer-motion';
-import { ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { Logo } from '../../components/common/Logo';
+import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { AmbientCanvas } from '../../components/common/AmbientCanvas';
 import { getHomePathForRole, useAuth } from '../../context/AuthContext';
 import { useSiteConfig } from '../../context/SiteConfigContext';
 import { useToast } from '../../context/ToastContext';
 import { extractErrorMessage } from '../../services/api';
+
+const SESSION_NOTICES = {
+  idle: {
+    tone: 'amber',
+    title: 'Session Expired (Inactivity)',
+    text: 'You were signed out automatically after 15 minutes of inactivity. Please sign in again to continue.',
+  },
+  max: {
+    tone: 'amber',
+    title: 'Session Expired (Max Duration)',
+    text: 'Your session reached its maximum 8-hour security limit. Please sign in again.',
+  },
+  expired: {
+    tone: 'amber',
+    title: 'Session Expired',
+    text: 'Your session has expired. Please sign in again to access your workspace.',
+  },
+  revoked: {
+    tone: 'rose',
+    title: 'Session Invalidated',
+    text: 'Your session was revoked for security reasons or because your permissions changed. Please sign in again.',
+  },
+  deactivated: {
+    tone: 'rose',
+    title: 'Account Deactivated',
+    text: 'Your account has been deactivated by campus administration.',
+  },
+  logout: {
+    tone: 'emerald',
+    title: 'Signed Out',
+    text: 'You have been signed out safely.',
+  },
+};
 
 const schema = z.object({
   email: z.string().email('Enter a valid university email address.'),
@@ -18,13 +52,24 @@ const schema = z.object({
 });
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, sessionEndReason, clearSessionEndReason } = useAuth();
   const { config } = useSiteConfig();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const toast = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
+
+  const reasonKey = searchParams.get('reason') || sessionEndReason || null;
+  const sessionNotice = reasonKey ? SESSION_NOTICES[reasonKey] : null;
+
+  useEffect(() => {
+    if (reasonKey === 'idle' || reasonKey === 'max' || reasonKey === 'expired') {
+      toast.warning(SESSION_NOTICES[reasonKey].title);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reasonKey]);
 
   const {
     register,
@@ -36,6 +81,7 @@ export function LoginPage() {
     setServerError('');
     try {
       const user = await login(values.email.trim(), values.password);
+      clearSessionEndReason?.();
       toast.success(`Welcome back, ${user.fullName.split(' ')[0]}!`);
       const from = location.state?.from;
       const target = from && from !== '/login' ? from : getHomePathForRole(user.role);
@@ -46,7 +92,10 @@ export function LoginPage() {
   };
 
   return (
-    <AmbientCanvas className="flex items-center justify-center p-4 sm:p-8">
+    <AmbientCanvas className="relative flex items-center justify-center p-4 sm:p-8">
+      <div className="fixed right-4 top-4 z-40">
+        <ThemeToggle showLabel />
+      </div>
       <div className="grid w-full max-w-5xl items-stretch gap-6 lg:grid-cols-12">
         {/* Glossy Cobalt Showcase Panel */}
         <motion.div
@@ -86,6 +135,29 @@ export function LoginPage() {
           <p className="mt-1.5 text-sm text-slate-500">
             Enter your account credentials to open your sliding-glass workspace.
           </p>
+
+          {sessionNotice && !serverError && (
+            <div
+              role="status"
+              className={`mt-5 flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+                sessionNotice.tone === 'emerald'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : sessionNotice.tone === 'rose'
+                  ? 'border-rose-200 bg-rose-50 text-rose-700'
+                  : 'border-amber-200 bg-amber-50 text-amber-900'
+              }`}
+            >
+              {sessionNotice.tone === 'emerald' ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
+              <div>
+                <p className="font-extrabold">{sessionNotice.title}</p>
+                <p className="mt-0.5 opacity-90">{sessionNotice.text}</p>
+              </div>
+            </div>
+          )}
 
           {serverError && (
             <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm font-semibold text-rose-700">

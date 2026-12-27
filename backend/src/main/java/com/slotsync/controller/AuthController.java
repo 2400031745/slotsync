@@ -124,13 +124,38 @@ public class AuthController {
         String ip = RequestUtils.clientIp(httpRequest);
         String rawRefresh = cookieHelper.readRefreshCookie(httpRequest).orElse(null);
 
-        AuthService.AuthTokens tokens = authService.refresh(
-                rawRefresh, httpRequest.getHeader("User-Agent"), ip);
-        ResponseCookie cookie = cookieHelper.buildRefreshCookie(tokens.rawRefreshToken());
+        try {
+            AuthService.AuthTokens tokens = authService.refresh(
+                    rawRefresh, httpRequest.getHeader("User-Agent"), ip);
+            ResponseCookie cookie = cookieHelper.buildRefreshCookie(tokens.rawRefreshToken());
 
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(ApiResponse.ok("Token refreshed.", tokens.response()));
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                    .body(ApiResponse.ok("Token refreshed.", tokens.response()));
+        } catch (SlotSyncException ex) {
+            // Clear stale cookie on terminal expiry/revocation (never clear on 409 dual-tab grace)
+            if (ex.getStatus() == HttpStatus.UNAUTHORIZED || ex.getStatus() == HttpStatus.FORBIDDEN) {
+                ResponseCookie cleared = cookieHelper.clearRefreshCookie();
+                return ResponseEntity.status(ex.getStatus())
+                        .header(HttpHeaders.SET_COOKIE, cleared.toString())
+                        .body(ApiResponse.error(ex.getMessage(), ex.getDetails()));
+            }
+            throw ex;
+        }
+    }
+
+    @PostMapping("/heartbeat")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> heartbeat(
+            @AuthenticationPrincipal UserPrincipal principal,
+            HttpServletRequest httpRequest
+    ) {
+        csrfOriginGuard.verify(httpRequest);
+        if (principal == null) {
+            throw new SlotSyncException(HttpStatus.UNAUTHORIZED, "Authentication required.");
+        }
+        String rawRefresh = cookieHelper.readRefreshCookie(httpRequest).orElse(null);
+        return ResponseEntity.ok(ApiResponse.ok("Session active.",
+                authService.recordHeartbeat(rawRefresh, principal.getId(), RequestUtils.clientIp(httpRequest))));
     }
 
     @PostMapping("/logout")

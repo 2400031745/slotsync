@@ -99,7 +99,8 @@ api.interceptors.response.use(
       } catch (refreshError) {
         setAccessToken(null);
         processQueue(refreshError, null);
-        if (onAuthClearedCallback) onAuthClearedCallback();
+        const code = refreshError?.response?.data?.error?.code || 'SESSION_EXPIRED';
+        if (onAuthClearedCallback) onAuthClearedCallback(code);
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

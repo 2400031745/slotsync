@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, KeyRound, Mail } from 'lucide-react';
 import { Logo } from '../../components/common/Logo';
+import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { AmbientCanvas } from '../../components/common/AmbientCanvas';
 import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
@@ -49,7 +50,10 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <AmbientCanvas className="flex items-center justify-center p-4">
+    <AmbientCanvas className="relative flex items-center justify-center p-4">
+      <div className="fixed right-4 top-4 z-40">
+        <ThemeToggle showLabel />
+      </div>
       <div className="w-full max-w-md">
         <div className="mb-6 flex justify-center">
           <Link to="/"><Logo /></Link>

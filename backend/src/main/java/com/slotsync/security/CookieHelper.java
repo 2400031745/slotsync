@@ -18,12 +18,16 @@ public class CookieHelper {
     private final SlotSyncProperties properties;
 
     public ResponseCookie buildRefreshCookie(String rawToken) {
+        long maxAgeMs = Math.min(
+                properties.getJwt().getRefreshExpirationMs(),
+                properties.getJwt().getAbsoluteTimeoutMs()
+        );
         return ResponseCookie.from(properties.getCookie().getName(), rawToken)
                 .httpOnly(true)
                 .secure(properties.getCookie().isSecure())
                 .sameSite(properties.getCookie().getSameSite())
                 .path(properties.getCookie().getPath())
-                .maxAge(Duration.ofMillis(properties.getJwt().getRefreshExpirationMs()))
+                .maxAge(Duration.ofMillis(Math.max(60_000L, maxAgeMs)))
                 .build();
     }
 

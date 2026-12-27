@@ -26,7 +26,9 @@ public class SlotSyncProperties {
     public static class Jwt {
         private String secret = "";
         private long accessExpirationMs = 900_000L;
-        private long refreshExpirationMs = 604_800_000L;
+        private long refreshExpirationMs = 28_800_000L;
+        private long idleTimeoutMs = 900_000L; // 15 min inactivity timeout
+        private long absoluteTimeoutMs = 28_800_000L; // 8 hour max session lifetime
         private String issuer = "slotsync-api";
         private boolean allowEphemeralDevSecret = false;
     }

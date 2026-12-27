@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '../components/common/Logo';
 import { StatusBadge } from '../components/common/StatusBadge';
+import { ThemeToggle } from '../components/common/ThemeToggle';
 import { AmbientCanvas } from '../components/common/AmbientCanvas';
 import { useAuth } from '../context/AuthContext';
 import { useSiteConfig } from '../context/SiteConfigContext';
@@ -301,9 +302,9 @@ export function DashboardLayout() {
               ))}
             </nav>
 
-            {/* User Card + Sign Out */}
-            <div className="border-t border-cobalt/10 bg-white/45 p-4">
-              <div className="mb-3 flex items-center gap-3 rounded-2xl border border-white bg-white/80 p-2.5 shadow-sm">
+            {/* User Card + Theme + Sign Out */}
+            <div className="border-t border-cobalt/10 bg-white/45 p-4 space-y-2.5">
+              <div className="flex items-center gap-3 rounded-2xl border border-white bg-white/80 p-2.5 shadow-sm">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cobalt to-cobalt-bright text-xs font-extrabold text-radium shadow-sm">
                   {initials}
                 </div>
@@ -312,6 +313,7 @@ export function DashboardLayout() {
                   <p className="truncate text-[11px] text-slate-500">{user?.email}</p>
                 </div>
               </div>
+              <ThemeToggle showLabel className="w-full" />
               <button
                 type="button"
                 onClick={handleLogout}
@@ -354,6 +356,7 @@ export function DashboardLayout() {
             </div>
 
             <div className="flex items-center gap-2.5">
+              <ThemeToggle />
               <StatusBadge value={role} />
               <Link
                 to={notifRoute}

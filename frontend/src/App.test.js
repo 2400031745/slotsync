@@ -10,6 +10,9 @@ import { ScannerPage } from './pages/shared/ScannerPage';
 import { WaitingListPage } from './pages/shared/WaitingListPage';
 import { ToastProvider } from './context/ToastContext';
 import { SiteConfigProvider } from './context/SiteConfigContext';
+import { ThemeProvider } from './context/ThemeContext';
+import { ThemeToggle } from './components/common/ThemeToggle';
+import { SessionTimeoutModal } from './components/common/SessionTimeoutModal';
 import { StatusBadge } from './components/common/StatusBadge';
 
 jest.mock('./services/api', () => ({
@@ -108,6 +111,8 @@ jest.mock('./context/AuthContext', () => ({
     user: null,
     isAuthenticated: false,
     initializing: false,
+    sessionEndReason: null,
+    clearSessionEndReason: jest.fn(),
     login: jest.fn(),
     register: jest.fn(),
     logout: jest.fn(),
@@ -117,13 +122,15 @@ jest.mock('./context/AuthContext', () => ({
   getHomePathForRole: (r) => `/${(r || 'student').toLowerCase()}/overview`,
 }));
 
-function renderWithProviders(ui) {
+function renderWithProviders(ui, initialEntries = ['/']) {
   return render(
-    <ToastProvider>
-      <SiteConfigProvider>
-        <MemoryRouter>{ui}</MemoryRouter>
-      </SiteConfigProvider>
-    </ToastProvider>
+    <ThemeProvider>
+      <ToastProvider>
+        <SiteConfigProvider>
+          <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+        </SiteConfigProvider>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }
 
@@ -188,5 +195,46 @@ describe('SlotSync Frontend Core Workflows', () => {
       expect(screen.getAllByText(/TOO EARLY/i).length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText(/Rose Hall/i).length).toBeGreaterThanOrEqual(1);
     });
+  });
+
+  test('dark and light mode toggle updates document class and persists to localStorage', async () => {
+    window.localStorage.removeItem('slotsync-theme');
+    document.documentElement.classList.remove('dark');
+    renderWithProviders(<ThemeToggle showLabel />);
+    const btn = screen.getByRole('button', { name: /switch to dark mode/i });
+    await userEvent.click(btn);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(window.localStorage.getItem('slotsync-theme')).toBe('dark');
+    await userEvent.click(screen.getByRole('button', { name: /switch to light mode/i }));
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(window.localStorage.getItem('slotsync-theme')).toBe('light');
+  });
+
+  test('login page displays clear session-expired banners for idle and max timeout reasons', () => {
+    const { unmount } = renderWithProviders(<LoginPage />, ['/login?reason=idle']);
+    expect(screen.getAllByText(/Session Expired \(Inactivity\)/i).length).toBeGreaterThanOrEqual(1);
+    unmount();
+
+    renderWithProviders(<LoginPage />, ['/login?reason=max']);
+    expect(screen.getAllByText(/Session Expired \(Max Duration\)/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  test('session timeout warning modal renders countdown and extend/logout actions', async () => {
+    const onExtend = jest.fn();
+    const onLogout = jest.fn();
+    renderWithProviders(
+      <SessionTimeoutModal
+        open
+        kind="idle"
+        remainingSeconds={45}
+        onExtend={onExtend}
+        onLogout={onLogout}
+      />
+    );
+    expect(screen.getByText(/0:45/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Stay Signed In/i }));
+    expect(onExtend).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: /Sign Out Now/i }));
+    expect(onLogout).toHaveBeenCalledTimes(1);
   });
 });

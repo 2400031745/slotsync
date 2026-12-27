@@ -21,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Logo } from '../../components/common/Logo';
+import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { AmbientCanvas } from '../../components/common/AmbientCanvas';
 import { slotSyncApi } from '../../services/endpoints';
 import { useAuth, getHomePathForRole } from '../../context/AuthContext';
@@ -244,6 +245,7 @@ export function LandingPage() {
           </nav>
 
           <div className="hidden items-center gap-2.5 md:flex">
+            <ThemeToggle />
             {isAuthenticated ? (
               <Link to={ctaPath} className="ss-btn-primary text-xs">
                 Open Workspace <ArrowRight className="h-3.5 w-3.5" />
@@ -258,14 +260,17 @@ export function LandingPage() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenu((v) => !v)}
-            className="rounded-xl border border-cobalt/15 bg-white/80 p-2 text-cobalt md:hidden"
-            aria-label="Toggle menu"
-          >
-            {mobileMenu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => setMobileMenu((v) => !v)}
+              className="rounded-xl border border-cobalt/15 bg-white/80 p-2 text-cobalt"
+              aria-label="Toggle menu"
+            >
+              {mobileMenu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
 
         {mobileMenu && (

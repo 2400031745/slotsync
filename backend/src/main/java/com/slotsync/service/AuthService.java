@@ -365,30 +365,59 @@ public class AuthService {
                     && stored.getRevokedAt().isAfter(now.minusSeconds(10));
             if (withinGrace) {
                 throw new SlotSyncException(HttpStatus.CONFLICT,
-                        "Session refresh already in progress. Please retry.");
+                        "Session refresh already in progress. Please retry.",
+                        java.util.Map.of("code", "SESSION_REFRESH_IN_PROGRESS"));
             }
             refreshTokenRepository.revokeFamily(stored.getFamilyId(), now);
             auditLogService.record(stored.getUser(), "REFRESH_TOKEN_REUSE_DETECTED", "AUTH",
                     String.valueOf(stored.getUser().getId()),
                     "Revoked token family " + stored.getFamilyId(), ipAddress);
             throw new SlotSyncException(HttpStatus.UNAUTHORIZED,
-                    "Session invalidated for security reasons. Please sign in again.");
+                    "Session invalidated for security reasons. Please sign in again.",
+                    java.util.Map.of("code", "SESSION_REVOKED"));
         }
 
-        if (stored.getExpiresAt().isBefore(now)) {
+        Instant absExpiry = stored.getAbsoluteExpiresAt() != null ? stored.getAbsoluteExpiresAt() : stored.getExpiresAt();
+        if (!absExpiry.isAfter(now)) {
+            refreshTokenRepository.revokeFamily(stored.getFamilyId(), now);
+            auditLogService.record(stored.getUser(), "SESSION_ABSOLUTE_EXPIRED", "AUTH",
+                    String.valueOf(stored.getUser().getId()),
+                    "Reached max session duration; revoked family " + stored.getFamilyId(), ipAddress);
+            throw new SlotSyncException(HttpStatus.UNAUTHORIZED,
+                    "Your session reached its maximum duration and expired. Please sign in again.",
+                    java.util.Map.of("code", "SESSION_ABSOLUTE_EXPIRED"));
+        }
+
+        Instant lastActive = stored.getLastActivityAt() != null ? stored.getLastActivityAt() : stored.getCreatedAt();
+        long idleMs = Math.max(60_000L, properties.getJwt().getIdleTimeoutMs());
+        if (lastActive != null && lastActive.plusMillis(idleMs).isBefore(now)) {
+            refreshTokenRepository.revokeFamily(stored.getFamilyId(), now);
+            auditLogService.record(stored.getUser(), "SESSION_IDLE_EXPIRED", "AUTH",
+                    String.valueOf(stored.getUser().getId()),
+                    "Expired due to inactivity; revoked family " + stored.getFamilyId(), ipAddress);
+            throw new SlotSyncException(HttpStatus.UNAUTHORIZED,
+                    "Your session expired due to inactivity. Please sign in again.",
+                    java.util.Map.of("code", "SESSION_IDLE_EXPIRED"));
+        }
+
+        if (!stored.getExpiresAt().isAfter(now)) {
             stored.setRevoked(true);
             stored.setRevokedAt(now);
             refreshTokenRepository.saveAndFlush(stored);
-            throw new SlotSyncException(HttpStatus.UNAUTHORIZED, "Session expired. Please sign in again.");
+            throw new SlotSyncException(HttpStatus.UNAUTHORIZED,
+                    "Session expired. Please sign in again.",
+                    java.util.Map.of("code", "SESSION_EXPIRED"));
         }
 
         User user = stored.getUser();
         if (!user.isActive()) {
             refreshTokenRepository.revokeAllForUser(user.getId(), now);
-            throw new SlotSyncException(HttpStatus.FORBIDDEN, "Your account has been deactivated.");
+            throw new SlotSyncException(HttpStatus.FORBIDDEN,
+                    "Your account has been deactivated. Contact campus administration.",
+                    java.util.Map.of("code", "ACCOUNT_DEACTIVATED"));
         }
 
-        // Rotate token atomically
+        // Rotate token atomically while preserving the original absolute session deadline
         String newRawToken = generateOpaqueToken();
         String newHash = sha256Hex(newRawToken);
 
@@ -397,11 +426,14 @@ public class AuthService {
         stored.setReplacedByHash(newHash);
         refreshTokenRepository.saveAndFlush(stored);
 
+        long absTimeoutMs = Math.max(idleMs, properties.getJwt().getAbsoluteTimeoutMs());
         RefreshToken replacement = RefreshToken.builder()
                 .user(user)
                 .tokenHash(newHash)
                 .familyId(stored.getFamilyId())
-                .expiresAt(now.plusMillis(properties.getJwt().getRefreshExpirationMs()))
+                .expiresAt(absExpiry)
+                .lastActivityAt(now)
+                .absoluteExpiresAt(absExpiry)
                 .revoked(false)
                 .userAgent(truncate(userAgent, 250))
                 .ipAddress(ipAddress)
@@ -411,8 +443,61 @@ public class AuthService {
         UserPrincipal principal = new UserPrincipal(user);
         String accessToken = jwtTokenProvider.generateAccessToken(principal);
         AuthResponse response = new AuthResponse(
-                accessToken, "Bearer", jwtTokenProvider.getAccessExpirationSeconds(), mapper.toUserDto(user));
+                accessToken,
+                "Bearer",
+                jwtTokenProvider.getAccessExpirationSeconds(),
+                mapper.toUserDto(user),
+                idleMs / 1000L,
+                absTimeoutMs / 1000L,
+                absExpiry
+        );
         return new AuthTokens(response, newRawToken);
+    }
+
+    /**
+     * Lightweight activity heartbeat extending server-side last_activity_at without rotating cookie.
+     * Strictly rejects idle-expired, absolute-expired, revoked, or mismatched sessions.
+     */
+    @Transactional(noRollbackFor = SlotSyncException.class)
+    public java.util.Map<String, Object> recordHeartbeat(String rawRefreshToken, Long userId, String ipAddress) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            throw new SlotSyncException(HttpStatus.UNAUTHORIZED,
+                    "Session missing. Please sign in again.",
+                    java.util.Map.of("code", "SESSION_EXPIRED"));
+        }
+        String tokenHash = sha256Hex(rawRefreshToken);
+        RefreshToken stored = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
+                .orElseThrow(() -> new SlotSyncException(HttpStatus.UNAUTHORIZED,
+                        "Session expired. Please sign in again.",
+                        java.util.Map.of("code", "SESSION_EXPIRED")));
+        if (!stored.getUser().getId().equals(userId) || stored.isRevoked()) {
+            throw new SlotSyncException(HttpStatus.UNAUTHORIZED,
+                    "Session is no longer valid. Please sign in again.",
+                    java.util.Map.of("code", "SESSION_REVOKED"));
+        }
+        Instant now = Instant.now();
+        Instant absExpiry = stored.getAbsoluteExpiresAt() != null ? stored.getAbsoluteExpiresAt() : stored.getExpiresAt();
+        if (!absExpiry.isAfter(now)) {
+            refreshTokenRepository.revokeFamily(stored.getFamilyId(), now);
+            throw new SlotSyncException(HttpStatus.UNAUTHORIZED,
+                    "Your session reached its maximum duration and expired. Please sign in again.",
+                    java.util.Map.of("code", "SESSION_ABSOLUTE_EXPIRED"));
+        }
+        long idleMs = Math.max(60_000L, properties.getJwt().getIdleTimeoutMs());
+        Instant lastActive = stored.getLastActivityAt() != null ? stored.getLastActivityAt() : stored.getCreatedAt();
+        if (lastActive != null && lastActive.plusMillis(idleMs).isBefore(now)) {
+            refreshTokenRepository.revokeFamily(stored.getFamilyId(), now);
+            throw new SlotSyncException(HttpStatus.UNAUTHORIZED,
+                    "Your session expired due to inactivity. Please sign in again.",
+                    java.util.Map.of("code", "SESSION_IDLE_EXPIRED"));
+        }
+        stored.setLastActivityAt(now);
+        refreshTokenRepository.saveAndFlush(stored);
+        return java.util.Map.of(
+                "idleTimeoutSeconds", idleMs / 1000L,
+                "absoluteExpiresAt", absExpiry.toString(),
+                "lastActivityAt", now.toString()
+        );
     }
 
     @Transactional
@@ -456,11 +541,18 @@ public class AuthService {
 
     private AuthTokens issueTokens(User user, String familyId, String userAgent, String ipAddress) {
         String rawRefresh = generateOpaqueToken();
+        Instant now = Instant.now();
+        long idleMs = Math.max(60_000L, properties.getJwt().getIdleTimeoutMs());
+        long absTimeoutMs = Math.max(idleMs, properties.getJwt().getAbsoluteTimeoutMs());
+        Instant absExpiry = now.plusMillis(absTimeoutMs);
+
         RefreshToken refreshEntity = RefreshToken.builder()
                 .user(user)
                 .tokenHash(sha256Hex(rawRefresh))
                 .familyId(familyId)
-                .expiresAt(Instant.now().plusMillis(properties.getJwt().getRefreshExpirationMs()))
+                .expiresAt(absExpiry)
+                .lastActivityAt(now)
+                .absoluteExpiresAt(absExpiry)
                 .revoked(false)
                 .userAgent(truncate(userAgent, 250))
                 .ipAddress(ipAddress)
@@ -470,7 +562,14 @@ public class AuthService {
         UserPrincipal principal = new UserPrincipal(user);
         String accessToken = jwtTokenProvider.generateAccessToken(principal);
         AuthResponse response = new AuthResponse(
-                accessToken, "Bearer", jwtTokenProvider.getAccessExpirationSeconds(), mapper.toUserDto(user));
+                accessToken,
+                "Bearer",
+                jwtTokenProvider.getAccessExpirationSeconds(),
+                mapper.toUserDto(user),
+                idleMs / 1000L,
+                absTimeoutMs / 1000L,
+                absExpiry
+        );
         return new AuthTokens(response, rawRefresh);
     }
 

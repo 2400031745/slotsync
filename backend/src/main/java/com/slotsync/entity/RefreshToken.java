@@ -31,6 +31,12 @@ public class RefreshToken {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
+    @Column(name = "last_activity_at")
+    private Instant lastActivityAt;
+
+    @Column(name = "absolute_expires_at")
+    private Instant absoluteExpiresAt;
+
     @Column(nullable = false)
     @Builder.Default
     private boolean revoked = false;

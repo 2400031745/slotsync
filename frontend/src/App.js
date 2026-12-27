@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { SiteConfigProvider } from './context/SiteConfigContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { DashboardLayout } from './layouts/DashboardLayout';
@@ -37,9 +38,10 @@ import { ScannerPage } from './pages/shared/ScannerPage';
 
 function App() {
   return (
-    <ToastProvider>
-      <SiteConfigProvider>
-        <AuthProvider>
+    <ThemeProvider>
+      <ToastProvider>
+        <SiteConfigProvider>
+          <AuthProvider>
           <BrowserRouter>
             <Routes>
               {/* Public Pages */}
@@ -141,6 +143,7 @@ function App() {
         </AuthProvider>
       </SiteConfigProvider>
     </ToastProvider>
+    </ThemeProvider>
   );
 }
 
