@@ -126,6 +126,7 @@ function App() {
                 <Route path="users" element={<AdminUsersPage />} />
                 <Route path="waiting-list" element={<AdminWaitlistPage />} />
                 <Route path="feedback" element={<AdminFeedbackPage />} />
+                <Route path="notifications" element={<NotificationsPage />} />
                 <Route path="analytics" element={<AdminAnalyticsPage />} />
                 <Route path="audit-logs" element={<AdminAuditLogsPage />} />
                 <Route path="settings" element={<AdminSettingsPage />} />
