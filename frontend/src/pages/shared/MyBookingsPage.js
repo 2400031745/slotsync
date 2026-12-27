@@ -201,10 +201,10 @@ export function MyBookingsPage() {
       >
         <div className="space-y-4">
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
-            <p className="font-bold">Cancellation &amp; No-Show Policy (IST)</p>
-            <p>• Cancel before your slot begins to release capacity immediately for waiting-list requests.</p>
-            <p>• Check-in opens 15 min prior to start; confirmed reservations without check-in after end time are marked <strong>NO_SHOW</strong>.</p>
-            <p>• All cancellations are timestamped and permanently recorded in the audit trail.</p>
+            <p className="font-bold">Cancellation Policy (IST)</p>
+            <p>• Cancel before your slot begins to release it for others.</p>
+            <p>• Check in from 15 minutes before start. Unused reservations close automatically after the slot ends.</p>
+            <p>• Cancellations are recorded with a timestamp.</p>
           </div>
           <div>
             <label htmlFor="cancel-reason" className="ss-label">Reason (optional)</label>

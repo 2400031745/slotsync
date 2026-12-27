@@ -54,7 +54,7 @@ export function CampusMapPage({ standalone = false }) {
             Interactive KL University Campus Map
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Live block telemetry aggregated directly from MySQL resources, active reservations, and SAC events.
+            Explore building availability, campus spaces, and upcoming events.
           </p>
         </div>
         <div className="flex items-center gap-4 text-xs font-bold text-slate-600">

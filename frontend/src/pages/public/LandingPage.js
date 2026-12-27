@@ -8,8 +8,6 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
-  Layers,
-  Lock,
   Menu,
   Monitor,
   Presentation,
@@ -30,43 +28,43 @@ import { useSiteConfig } from '../../context/SiteConfigContext';
 const FEATURES = [
   {
     icon: ShieldCheck,
-    title: 'Atomic Lock Engine',
-    desc: 'Per-resource pessimistic row locks + sweep-line overlap checks eliminate every double-booking race condition.',
+    title: 'Zero Double Bookings',
+    desc: 'Real-time availability checks prevent overlapping reservations and keep shared seating accurate.',
     span: 'lg:col-span-2',
     dark: true,
   },
   {
     icon: Clock,
-    title: 'Fair Priority Queue',
-    desc: 'Weighted ranking balances wait time (40%), urgency (30%), missed tries (20%), and 30-day fairness (10%).',
+    title: 'Smart Priority Queue',
+    desc: 'When a slot is full, join the waitlist and receive an instant notification the moment space opens.',
     span: 'lg:col-span-1',
     dark: false,
   },
   {
     icon: Sparkles,
-    title: 'Top-3 Smart Alternatives',
-    desc: 'When a slot collides, SlotSync scans operating hours and surfaces the three nearest conflict-free intervals.',
+    title: 'Instant Alternatives',
+    desc: 'If your chosen time is taken, SlotSync suggests the three closest available slots right away.',
     span: 'lg:col-span-1',
     dark: false,
   },
   {
     icon: QrCode,
-    title: 'Digital QR Check-In Passes',
-    desc: 'Every confirmation mints a unique booking reference and scannable QR code to cut no-shows across campus.',
+    title: 'Digital QR Check-In',
+    desc: 'Every booking includes a unique reference and scannable QR pass for quick check-in on arrival.',
     span: 'lg:col-span-1',
     dark: false,
   },
   {
     icon: BarChart3,
-    title: 'Live Utilization Telemetry',
-    desc: 'Measure daily, weekly, and monthly room efficiency, cancellation ratios, and peak campus hours in real time.',
+    title: 'Usage Insights',
+    desc: 'View daily, weekly, and monthly room utilization, cancellations, and peak campus hours at a glance.',
     span: 'lg:col-span-1',
     dark: false,
   },
 ];
 
 const CATEGORY_CARDS = [
-  { name: 'Computer Laboratories', icon: Monitor, image: '/images/computer-lab.jpg', desc: 'GPU clusters, Linux labs & security sandboxes.' },
+  { name: 'Computer Laboratories', icon: Monitor, image: '/images/computer-lab.jpg', desc: 'GPU clusters, Linux labs & research workstations.' },
   { name: 'Seminar Halls', icon: Presentation, image: '/images/seminar-hall.jpg', desc: 'Tiered auditoriums for defenses & keynotes.' },
   { name: 'Meeting Rooms', icon: Users, image: '/images/meeting-space.jpg', desc: 'Acoustic glass suites for sprints & advising.' },
   { name: 'Shared Equipment & Bays', icon: Zap, image: '/images/equipment-lab.jpg', desc: '4K projectors, audio packs & robotics benches.' },
@@ -74,17 +72,17 @@ const CATEGORY_CARDS = [
 
 const DEMO_TESTIMONIALS = [
   {
-    quote: 'Double bookings across six labs vanished overnight, and the frosted workspace feels like a flagship Apple product.',
+    quote: 'Double bookings across six labs vanished overnight, and booking a room finally feels effortless.',
     author: 'Dr. Elena Vance',
     role: 'Faculty Coordinator · Demonstration',
   },
   {
-    quote: 'Instant conflict alternatives and timed queue offers save our capstone team hours every single week.',
+    quote: 'Instant alternative times and quick waitlist offers save our capstone team hours every single week.',
     author: 'Aarav Sharma',
     role: 'CS Senior · Demonstration',
   },
   {
-    quote: 'The DEV & Admin controls give crystal-clear utilization, maintenance alerts, and complete RBAC governance.',
+    quote: 'The admin dashboard gives crystal-clear utilization, maintenance alerts, and effortless scheduling control.',
     author: 'Campus Operations',
     role: 'Facilities Lead · Demonstration',
   },
@@ -114,9 +112,9 @@ function AnimatedOrbitalCore() {
         <div className="flex items-center justify-between border-b border-white/15 pb-3">
           <div className="flex items-center gap-2">
             <span className="ss-radium-dot h-2.5 w-2.5 rounded-full" />
-            <span className="font-mono text-[11px] font-bold tracking-wide text-radium">SYNC_ENGINE :: LIVE</span>
+            <span className="font-mono text-[11px] font-bold tracking-wide text-radium">CAMPUS SCHEDULE · LIVE</span>
           </div>
-          <Lock className="h-4 w-4 text-white/70" />
+          <Sparkles className="h-4 w-4 text-white/70" />
         </div>
 
         <div className="mt-4">
@@ -143,7 +141,7 @@ function AnimatedOrbitalCore() {
         {/* Mini Timeline Pills */}
         <div className="mt-4 grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold">
           {[
-            { t: '09:00', s: 'LOCK', cls: 'bg-white/15 border-white/25 text-white' },
+            { t: '09:00', s: 'BOOKED', cls: 'bg-white/15 border-white/25 text-white' },
             { t: '10:30', s: 'OPEN', cls: 'bg-radium/25 border-radium/70 text-radium' },
             { t: '12:00', s: 'QUEUE', cls: 'bg-cobalt-sky/35 border-white/25 text-white' },
             { t: '14:00', s: 'OPEN', cls: 'bg-radium/25 border-radium/70 text-radium' },
@@ -172,7 +170,7 @@ function AnimatedOrbitalCore() {
         </div>
         <div>
           <p className="text-[11px] font-extrabold text-cobalt-ink">0 Conflicts</p>
-          <p className="text-[10px] font-semibold text-slate-500">FOR UPDATE Lock</p>
+          <p className="text-[10px] font-semibold text-slate-500">Real-time availability</p>
         </div>
       </motion.div>
 
@@ -238,7 +236,7 @@ export function LandingPage() {
           <Link to="/"><Logo siteName={config.site_name} /></Link>
 
           <nav className="hidden items-center gap-6 text-sm font-bold text-cobalt-deep/70 md:flex">
-            <a href="#pipeline" className="hover:text-cobalt transition-colors">Engine</a>
+            <a href="#pipeline" className="hover:text-cobalt transition-colors">How It Works</a>
             <Link to="/campus-map" className="hover:text-cobalt transition-colors">Campus Map</Link>
             <Link to="/clubs-events" className="hover:text-cobalt transition-colors">SAC Events</Link>
             <Link to="/explore" className="hover:text-cobalt transition-colors">Explorer</Link>
@@ -366,9 +364,9 @@ export function LandingPage() {
       {/* Animated Signal Flow Pipeline */}
       <section id="pipeline" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-cobalt">Architecture Flow</span>
+          <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-cobalt">How It Works</span>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-cobalt-ink sm:text-4xl">
-            From Discovery to Utilization
+            From Discovery to Check-In
           </h2>
         </div>
 
@@ -376,9 +374,9 @@ export function LandingPage() {
           <div aria-hidden="true" className="pointer-events-none absolute left-10 right-10 top-10 hidden h-0.5 bg-gradient-to-r from-cobalt via-radium to-cobalt md:block opacity-45" />
           {[
             { step: '01', title: 'Discover Space', desc: 'Filter live capacity, buildings, amenities, and open windows.', icon: Cpu },
-            { step: '02', title: 'Atomic Lock', desc: 'Row-level locking verifies zero overlap & seat availability.', icon: Lock },
-            { step: '03', title: 'Queue & QR Pass', desc: 'Instant QR pass or priority waitlist offer with live countdown.', icon: QrCode },
-            { step: '04', title: 'Live Analytics', desc: 'Track utilization, peak hours, and audit logs continuously.', icon: Activity },
+            { step: '02', title: 'Instant Check', desc: 'Availability and seating are verified in real time.', icon: CheckCircle2 },
+            { step: '03', title: 'Queue & QR Pass', desc: 'Get your QR pass or a waitlist offer with live countdown.', icon: QrCode },
+            { step: '04', title: 'Track Usage', desc: 'See bookings, peak hours, and room utilization at a glance.', icon: Activity },
           ].map((item, idx) => {
             const Icon = item.icon;
             return (
@@ -408,14 +406,11 @@ export function LandingPage() {
       <section id="features" className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-cobalt">Capabilities</span>
+            <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-cobalt">Features</span>
             <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-cobalt-ink sm:text-4xl">
-              Engineered Like Flagship Software
+              Built for Everyday Campus Life
             </h2>
           </div>
-          <span className="ss-glass-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold text-cobalt">
-            <Layers className="h-3.5 w-3.5 text-radium-deep" /> Snow · Cobalt · Radium Glass
-          </span>
         </div>
 
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">

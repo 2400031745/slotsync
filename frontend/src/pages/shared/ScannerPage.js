@@ -90,14 +90,11 @@ export function ScannerPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-cobalt">
-          <ShieldCheck className="h-4 w-4 text-radium-deep" /> Authorized Operator Console
-        </p>
-        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">
+        <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">
           QR Check-In Scanner
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Verify or check in student/faculty passes using a booking reference (e.g. <span className="font-mono">SYN-XXXX</span>) or scanned QR payload. Raw QR tokens are never logged.
+          Verify or check in passes using a booking reference (e.g. <span className="font-mono">SYN-XXXX</span>) or scanned QR code.
         </p>
       </div>
 
@@ -190,7 +187,7 @@ export function ScannerPage() {
 
         <div className="ss-card p-5 lg:col-span-5">
           <h2 className="text-sm font-extrabold text-cobalt-ink">Session Scan Log</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Cleared automatically when you leave or refresh (no tokens stored).</p>
+          <p className="mt-0.5 text-xs text-slate-500">Cleared automatically when you leave or refresh.</p>
           {recentScans.length === 0 ? (
             <p className="mt-6 rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-400">No scans yet in this session.</p>
           ) : (

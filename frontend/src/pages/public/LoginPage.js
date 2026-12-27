@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion } from 'framer-motion';
-import { AlertTriangle, ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { Logo } from '../../components/common/Logo';
 import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { AmbientCanvas } from '../../components/common/AmbientCanvas';
@@ -22,7 +22,7 @@ const SESSION_NOTICES = {
   max: {
     tone: 'amber',
     title: 'Session Expired (Max Duration)',
-    text: 'Your session reached its maximum 8-hour security limit. Please sign in again.',
+    text: 'Your session reached its maximum duration. Please sign in again.',
   },
   expired: {
     tone: 'amber',
@@ -31,8 +31,8 @@ const SESSION_NOTICES = {
   },
   revoked: {
     tone: 'rose',
-    title: 'Session Invalidated',
-    text: 'Your session was revoked for security reasons or because your permissions changed. Please sign in again.',
+    title: 'Session Ended',
+    text: 'Your session has ended. Please sign in again to continue.',
   },
   deactivated: {
     tone: 'rose',
@@ -106,19 +106,15 @@ export function LoginPage() {
           <div className="ss-orbit pointer-events-none absolute -bottom-24 -right-24 h-64 w-64 rounded-full border border-dashed border-radium/35" />
           <Link to="/"><Logo light siteName={config.site_name} /></Link>
           <div className="relative z-10">
-            <span className="inline-flex items-center gap-2 rounded-full border border-radium/50 bg-radium/15 px-3 py-1 text-[11px] font-bold text-radium">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              In-Memory JWT + Rotating Cookie
-            </span>
-            <h2 className="mt-5 text-3xl font-extrabold leading-tight tracking-tight">
+            <h2 className="text-3xl font-extrabold leading-tight tracking-tight">
               Fluid Access to Every Campus Space.
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-white/80">
-              Sign in as a Student, Faculty member, Administrator, or the singleton Web Developer account.
+              Book labs, halls, study spaces, and equipment — and manage your reservations from one place.
             </p>
           </div>
-          <p className="relative z-10 font-mono text-[11px] text-radium/90">
-            RBAC · ATOMIC LOCKS · AUDIT TRAILS
+          <p className="relative z-10 text-[11px] font-semibold tracking-wide text-radium/90">
+            KL University · Smart Campus Booking
           </p>
         </motion.div>
 
@@ -133,7 +129,7 @@ export function LoginPage() {
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-cobalt-ink">Sign in to {config.site_name}</h1>
           <p className="mt-1.5 text-sm text-slate-500">
-            Enter your account credentials to open your sliding-glass workspace.
+            Enter your university email and password to continue.
           </p>
 
           {sessionNotice && !serverError && (

@@ -348,7 +348,7 @@ export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) 
                     Duration: {resource.minBookingMinutes}–{resource.maxBookingMinutes} min · Grid: {resource.slotIncrementMinutes}m · Max {resource.maxAdvanceDays} days ahead
                   </p>
                   <p className="mt-1.5 text-[11px] text-slate-500">
-                    Same-day reservations only (IST). Check-in opens 15 min before start; unverified bookings become NO_SHOW after slot end.
+                    Same-day bookings only (IST). Check in from 15 min before start until your slot ends.
                   </p>
                   {resource.requiresApproval && (
                     <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700">
@@ -437,7 +437,7 @@ export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) 
               Reserve This Resource
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Real-time conflict checking runs inside a locked database transaction.
+              Availability is checked automatically when you confirm.
             </p>
 
             <form onSubmit={handleBook} className="mt-5 space-y-4">

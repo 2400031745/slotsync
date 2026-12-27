@@ -65,10 +65,10 @@ export function WaitingListPage() {
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Smart Waiting List</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Priority ranking weights waiting duration (40%), urgency (30%), past misses (20%), and 30-day fairness (10%).
+          When a space opens up, requests are prioritized fairly and offered automatically.
         </p>
         <p className="mt-2 rounded-xl border border-cobalt/15 bg-cobalt-ice/50 px-3.5 py-2 text-xs text-cobalt-deep">
-          <strong>Queue transparency:</strong> Ranks can shift as longer-waiting or higher-urgency requests arrive. Exact wait times cannot be promised because offers depend on cancellations. If a temporary offer expires unaccepted, it automatically passes to the next eligible person.
+          Queue ranks can shift as new requests arrive. Exact wait times cannot be promised because offers depend on cancellations. Unaccepted offers pass automatically to the next person.
         </p>
       </div>
 

@@ -25,7 +25,7 @@ export function SessionTimeoutModal({
       title={isIdle ? 'Are you still there?' : 'Maximum Session Time Reached'}
       subtitle={
         isIdle
-          ? 'For your account security, inactive sessions automatically sign out.'
+          ? "You've been inactive for a while, so we'll sign you out soon."
           : 'You have been signed in for the maximum allowed session duration.'
       }
       maxWidth="max-w-md"

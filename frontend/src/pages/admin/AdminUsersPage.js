@@ -87,12 +87,12 @@ export function AdminUsersPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-cobalt-ink sm:text-3xl">
-          {isDev ? 'Users & Role Control (DEV)' : 'User Management'}
+          {isDev ? 'Users & Role Control' : 'User Management'}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
           {isDev
-            ? 'Full role promotion/demotion and deletion enabled. DEV remains strictly limited to 1 singleton account.'
-            : 'Manage student and faculty access. Role promotion and ADMIN/DEV accounts are reserved for the DEV role.'}
+            ? 'Manage user accounts, status, and role permissions.'
+            : 'Manage student and faculty access and account status.'}
         </p>
       </div>
 

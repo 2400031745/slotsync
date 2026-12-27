@@ -252,7 +252,7 @@ export function DashboardLayout() {
               <div className="flex items-center justify-between rounded-2xl border border-cobalt/15 bg-white/70 px-3 py-2">
                 <span className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-cobalt">
                   <span className="ss-radium-dot h-2 w-2 rounded-full" />
-                  {role === 'DEV' ? 'Singleton DEV Root' : `${role} Mode`}
+                  {role === 'DEV' ? 'Developer' : role}
                 </span>
                 <span className="font-mono text-[10px] text-slate-400">⌘B</span>
               </div>
@@ -350,7 +350,7 @@ export function DashboardLayout() {
               <div className="hidden items-center gap-2 md:flex">
                 <Activity className="h-3.5 w-3.5 text-radium-deep" />
                 <span className="text-xs font-bold text-cobalt-deep/70">
-                  {maintenance ? 'Maintenance Mode Active' : (user?.departmentName || 'Live Campus Telemetry')}
+                  {maintenance ? 'Maintenance Mode Active' : (user?.departmentName || 'KL University Campus')}
                 </span>
               </div>
             </div>
