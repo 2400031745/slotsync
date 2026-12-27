@@ -201,7 +201,7 @@ public class WaitingListService {
      * Atomically accepts a temporary waiting-list offer and converts it into a confirmed/pending Booking.
      * Serializes on the parent Resource row lock to guarantee zero double allocation.
      */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = SlotSyncException.class)
     public BookingDto acceptOffer(Long entryId, User actor, String ipAddress) {
         WaitingListEntry preview = waitingListRepository.findWithDetailsById(entryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Waiting-list entry not found."));
