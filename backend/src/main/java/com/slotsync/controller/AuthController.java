@@ -49,6 +49,7 @@ public class AuthController {
     ) {
         String ip = RequestUtils.clientIp(httpRequest);
         enforceRateLimit("register:" + ip);
+        enforceRateLimit("register-email:" + request.email().trim().toLowerCase());
 
         PendingOtpResponse pending = authService.initiateRegistration(request, ip);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
@@ -62,6 +63,7 @@ public class AuthController {
     ) {
         String ip = RequestUtils.clientIp(httpRequest);
         enforceRateLimit("verify:" + ip);
+        enforceRateLimit("verify-email:" + request.email().trim().toLowerCase());
 
         AuthService.AuthTokens tokens = authService.verifyRegistrationOtp(
                 request, httpRequest.getHeader("User-Agent"), ip);
@@ -79,6 +81,7 @@ public class AuthController {
     ) {
         String ip = RequestUtils.clientIp(httpRequest);
         enforceRateLimit("resend:" + ip);
+        enforceRateLimit("resend-email:" + request.email().trim().toLowerCase());
 
         PendingOtpResponse pending = authService.resendRegistrationOtp(request.email(), ip);
         return ResponseEntity.ok(ApiResponse.ok("A fresh verification code has been issued.", pending));
@@ -91,6 +94,7 @@ public class AuthController {
     ) {
         String ip = RequestUtils.clientIp(httpRequest);
         enforceRateLimit("reset:" + ip);
+        enforceRateLimit("reset-email:" + request.email().trim().toLowerCase());
 
         authService.resetPasswordWithOtp(request, ip);
         return ResponseEntity.ok(ApiResponse.ok("Password updated successfully. You may now sign in.", null));
@@ -103,6 +107,7 @@ public class AuthController {
     ) {
         String ip = RequestUtils.clientIp(httpRequest);
         enforceRateLimit("login:" + ip);
+        enforceRateLimit("login-email:" + request.email().trim().toLowerCase());
 
         AuthService.AuthTokens tokens = authService.login(
                 request, httpRequest.getHeader("User-Agent"), ip);
@@ -152,6 +157,7 @@ public class AuthController {
     ) {
         String ip = RequestUtils.clientIp(httpRequest);
         enforceRateLimit("forgot:" + ip);
+        enforceRateLimit("forgot-email:" + request.email().trim().toLowerCase());
         String msg = authService.requestPasswordReset(request, ip);
         return ResponseEntity.ok(ApiResponse.ok(msg, null));
     }
