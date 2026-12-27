@@ -23,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,6 +50,7 @@ public class ResourceService {
     private final AuditLogService auditLogService;
     private final ConflictDetectionAlgorithm conflictDetectionAlgorithm;
     private final ResourceUtilizationAlgorithm utilizationAlgorithm;
+    private final Clock campusClock;
     private final SlotSyncMapper mapper;
 
     @Transactional(readOnly = true)
@@ -82,10 +84,11 @@ public class ResourceService {
         Resource resource = resourceRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
         List<ResourceSchedule> schedules = scheduleRepository.findByResourceIdOrderByDayOfWeekAsc(id);
+        LocalDateTime nowIst = LocalDateTime.now(campusClock);
         List<BlockedSlot> blocks = blockedSlotRepository.findOverlapping(
-                id, LocalDateTime.now(), LocalDateTime.now().plusDays(30));
+                id, nowIst, nowIst.plusDays(30));
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(campusClock);
         Map<DayOfWeek, OperatingWindow> scheduleMap = toOperatingWindowMap(schedules);
         List<Booking> todayBookings = bookingRepository.findOverlappingByStatuses(
                 id, List.of(BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN, BookingStatus.COMPLETED),
@@ -112,7 +115,7 @@ public class ResourceService {
     public AvailabilityResponseDto getAvailability(Long resourceId, LocalDate date) {
         Resource resource = resourceRepository.findWithDetailsById(resourceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
-        LocalDate targetDate = date != null ? date : LocalDate.now();
+        LocalDate targetDate = date != null ? date : LocalDate.now(campusClock);
 
         Optional<ResourceSchedule> scheduleOpt = scheduleRepository.findByResourceIdAndDayOfWeek(
                 resourceId, targetDate.getDayOfWeek());
@@ -125,7 +128,7 @@ public class ResourceService {
         ResourceSchedule schedule = scheduleOpt.get();
         LocalDateTime dayStart = LocalDateTime.of(targetDate, schedule.getOpenTime());
         LocalDateTime dayEnd = LocalDateTime.of(targetDate, schedule.getCloseTime());
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(campusClock);
 
         List<Booking> bookings = bookingRepository.findOverlappingByStatuses(
                 resourceId, CAPACITY_STATUSES, dayStart, dayEnd);

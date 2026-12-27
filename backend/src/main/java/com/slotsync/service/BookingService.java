@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,6 +54,7 @@ public class BookingService {
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
     private final SiteSettingsService siteSettingsService;
+    private final Clock campusClock;
     private final SlotSyncMapper mapper;
 
     /**
@@ -73,7 +75,7 @@ public class BookingService {
         }
         LocalDateTime start = LocalDateTime.of(req.bookingDate(), req.startTime());
         LocalDateTime end = LocalDateTime.of(req.bookingDate(), req.endTime());
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(campusClock);
 
         int seatsRequested = resource.getBookingMode() == BookingMode.EXCLUSIVE
                 ? resource.getCapacity()

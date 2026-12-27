@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -30,12 +31,13 @@ public class CampusHubService {
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
     private final JdbcTemplate jdbcTemplate;
+    private final Clock campusClock;
     private final SlotSyncMapper mapper;
 
     @Transactional(readOnly = true)
     public List<BuildingMapNodeDto> getCampusMapSummary() {
         List<Resource> resources = resourceRepository.findAllByOrderByNameAsc();
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(campusClock);
 
         Map<String, List<Resource>> byBuilding = resources.stream()
                 .collect(Collectors.groupingBy(Resource::getBuilding, LinkedHashMap::new, Collectors.toList()));

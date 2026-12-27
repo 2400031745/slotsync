@@ -14,6 +14,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -34,6 +35,7 @@ public class SlotSyncSchedulers {
     private final NotificationService notificationService;
     private final SiteSettingsService siteSettingsService;
     private final SlotSyncProperties properties;
+    private final Clock campusClock;
 
     @Scheduled(fixedDelayString = "${slotsync.waitlist.expiry-poll-interval-ms:60000}", initialDelay = 15000)
     public void processExpiredWaitlistOffers() {
@@ -51,7 +53,7 @@ public class SlotSyncSchedulers {
     @Transactional
     public void sendUpcomingBookingReminders() {
         try {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(campusClock);
             int leadMinutes = siteSettingsService.getReminderLeadMinutes();
             LocalDateTime windowEnd = now.plusMinutes(leadMinutes);
 
@@ -82,7 +84,7 @@ public class SlotSyncSchedulers {
     @Transactional
     public void reconcileBookingLifecycle() {
         try {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(campusClock);
             // Transition checked-in bookings whose end time has passed to COMPLETED
             List<Booking> finished = bookingRepository.findEndedByStatus(BookingStatus.CHECKED_IN, now);
             for (Booking b : finished) {

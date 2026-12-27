@@ -21,6 +21,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -51,11 +52,12 @@ public class DashboardAnalyticsService {
     private final AuditLogService auditLogService;
     private final ResourceService resourceService;
     private final ResourceUtilizationAlgorithm utilizationAlgorithm;
+    private final Clock campusClock;
     private final SlotSyncMapper mapper;
 
     @Transactional(readOnly = true)
     public UserDashboardDto getUserDashboard(User user) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(campusClock);
         long total = bookingRepository.countByUserId(user.getId());
         long upcoming = bookingRepository.countByUserIdAndStatusInAndStartDateTimeAfter(
                 user.getId(), UPCOMING_STATUSES, now);
@@ -76,7 +78,7 @@ public class DashboardAnalyticsService {
                 .stream().limit(4).map(mapper::toResourceDto).toList();
 
         // 7-day personal activity chart
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(campusClock);
         LocalDate from = today.minusDays(6);
         List<Booking> myRecentBookings = bookingRepository.findUserBookings(
                 user.getId(), null, from, today, PageRequest.of(0, 500)).getContent();
@@ -103,7 +105,7 @@ public class DashboardAnalyticsService {
         long cancelledCount = bookingRepository.countByStatus(BookingStatus.CANCELLED);
         double cancellationRate = totalBookings == 0 ? 0.0 : round2((cancelledCount * 100.0) / totalBookings);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(campusClock);
         LocalDate weekStart = today.minusDays(6);
         List<Booking> rangeBookings = bookingRepository.findInDateRange(weekStart, today);
         List<DailyTrendPoint> dailyBookings = buildDailyTrend(weekStart, today, rangeBookings);
@@ -136,7 +138,7 @@ public class DashboardAnalyticsService {
     @Transactional(readOnly = true)
     public AnalyticsDto getAnalytics(String period) {
         String normalized = period != null ? period.toLowerCase() : "monthly";
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(campusClock);
         LocalDate startDate = switch (normalized) {
             case "daily" -> today;
             case "weekly" -> today.minusDays(6);
