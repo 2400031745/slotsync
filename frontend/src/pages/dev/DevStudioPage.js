@@ -20,6 +20,8 @@ import { extractErrorMessage } from '../../services/api';
 import { useSiteConfig } from '../../context/SiteConfigContext';
 import { useToast } from '../../context/ToastContext';
 import { CardSkeleton, StatCard } from '../../components/common/UIPrimitives';
+import { PageSceneGraphic } from '../../components/common/PageSceneGraphics';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 import { StatusBadge } from '../../components/common/StatusBadge';
 
 export function DevStudioPage() {
@@ -153,10 +155,16 @@ export function DevStudioPage() {
   if (loading) {
     return (
       <div className="space-y-6">
+        <div className="ss-glass flex justify-center rounded-[30px] py-10">
+          <KLCoinLoader
+            size="lg"
+            label="Loading developer control studio…"
+            sublabel="Fetching live configuration, taxonomy, and mail diagnostics"
+          />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => <CardSkeleton key={i} rows={2} />)}
         </div>
-        <CardSkeleton rows={8} />
       </div>
     );
   }
@@ -183,9 +191,14 @@ export function DevStudioPage() {
               Unrestricted platform control — modify live landing content, banners, registration gates, maintenance mode, scheduler windows, taxonomy, broadcasts, and user roles.
             </p>
           </div>
-          <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-right backdrop-blur-md">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-radium">Runtime</p>
-            <p className="font-mono text-sm font-extrabold">Java {overview?.javaVersion}</p>
+          <div className="flex items-center gap-4">
+            <div className="hidden rounded-2xl border border-white/15 bg-white/10 p-1.5 backdrop-blur-sm sm:block">
+              <PageSceneGraphic scene="dev-studio" className="h-[80px] w-[148px]" />
+            </div>
+            <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-right backdrop-blur-md">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-radium">Runtime</p>
+              <p className="font-mono text-sm font-extrabold">Java {overview?.javaVersion}</p>
+            </div>
           </div>
         </div>
       </motion.div>

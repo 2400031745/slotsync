@@ -15,6 +15,7 @@ import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
 import { formatDate, formatTime } from '../../utils/formatters';
 
 const OUTCOME_STYLES = {
@@ -89,14 +90,12 @@ export function ScannerPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">
-          QR Check-In Scanner
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Verify or check in passes using a booking reference (e.g. <span className="font-mono">SYN-XXXX</span>) or scanned QR code.
-        </p>
-      </div>
+      <PageSceneBanner
+        scene="scanner"
+        eyebrow="Live Gate Check-In"
+        title="QR Check-In Scanner"
+        subtitle="Verify or check in passes using a booking reference (e.g. SYN-XXXX) or scanned QR code."
+      />
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-7">

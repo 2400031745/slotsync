@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Calendar, CheckCircle2, MapPin, Plus, Sparkles, Users } from 'lucide-react';
+import { Calendar, CheckCircle2, MapPin, Plus, Users } from 'lucide-react';
 import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { getHomePathForRole, useAuth } from '../../context/AuthContext';
@@ -7,6 +7,7 @@ import { useToast } from '../../context/ToastContext';
 import { Modal } from '../../components/common/Modal';
 import { EmptyState } from '../../components/common/UIPrimitives';
 import { AmbientCanvas, GlassPublicHeader } from '../../components/common/GlassShell';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
 import { Link } from 'react-router-dom';
 import { formatDate, formatTime } from '../../utils/formatters';
 
@@ -86,24 +87,19 @@ export function ClubsEventsPage({ standalone = false }) {
 
   const content = (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <span className="ss-glass-pill inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-extrabold text-cobalt">
-            <Sparkles className="h-3.5 w-3.5 text-radium-deep" /> KL Student Activity Center (SAC)
-          </span>
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-cobalt-ink sm:text-3xl">
-            KL SAC Clubs & Linked Campus Events
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Events stay linked to real bookings — cancelling a reservation automatically cancels its event and notifies RSVPs.
-          </p>
-        </div>
-        {isAuthenticated && (
-          <button type="button" onClick={() => setPublishOpen(true)} className="ss-btn-primary text-xs">
-            <Plus className="h-4 w-4 text-radium" /> Publish Event From Booking
-          </button>
-        )}
-      </div>
+      <PageSceneBanner
+        scene="clubs-events"
+        eyebrow="KL Student Activity Center (SAC)"
+        title="KL SAC Clubs & Linked Campus Events"
+        subtitle="Events stay linked to real bookings — cancelling a reservation automatically cancels its event and notifies RSVPs."
+        action={
+          isAuthenticated ? (
+            <button type="button" onClick={() => setPublishOpen(true)} className="ss-btn-primary text-xs">
+              <Plus className="h-4 w-4 text-radium" /> Publish Event
+            </button>
+          ) : null
+        }
+      />
 
       <div className="flex gap-2">
         <button type="button" onClick={() => setTab('EVENTS')} className={`rounded-2xl px-5 py-2.5 text-xs font-extrabold ${tab === 'EVENTS' ? 'bg-cobalt text-white shadow-cobalt-glow' : 'ss-glass-pill text-cobalt'}`}>

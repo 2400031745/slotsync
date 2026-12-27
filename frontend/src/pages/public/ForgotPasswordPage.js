@@ -4,6 +4,8 @@ import { ArrowLeft, CheckCircle2, KeyRound, Mail } from 'lucide-react';
 import { Logo } from '../../components/common/Logo';
 import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { AmbientCanvas } from '../../components/common/AmbientCanvas';
+import { PageSceneGraphic } from '../../components/common/PageSceneGraphics';
+import { KLInlineCoin } from '../../components/common/KLCoinLoader';
 import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -59,6 +61,9 @@ export function ForgotPasswordPage() {
           <Link to="/"><Logo /></Link>
         </div>
         <div className="ss-glass-strong rounded-[32px] p-8">
+          <div className="mb-3 flex justify-center">
+            <PageSceneGraphic scene="auth-forgot" className="h-[80px] w-[156px]" />
+          </div>
           <h1 className="text-2xl font-extrabold text-cobalt-ink">
             {step === 1 ? 'Reset your password' : 'Enter Reset OTP'}
           </h1>
@@ -84,6 +89,7 @@ export function ForgotPasswordPage() {
                 </div>
               </div>
               <button type="submit" disabled={busy} className="ss-btn-primary w-full py-3">
+                {busy && <KLInlineCoin size={18} />}
                 {busy ? 'Sending OTP...' : 'Send 6-Digit Reset OTP'}
               </button>
             </form>
@@ -101,7 +107,7 @@ export function ForgotPasswordPage() {
                 </div>
               </div>
               <button type="submit" disabled={busy} className="ss-btn-radium w-full py-3">
-                <CheckCircle2 className="h-4 w-4" />
+                {busy ? <KLInlineCoin size={18} /> : <CheckCircle2 className="h-4 w-4" />}
                 {busy ? 'Updating...' : 'Confirm Password Reset'}
               </button>
             </form>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ExternalLink, Lock, Server, ShieldCheck } from 'lucide-react';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
 
 export function AdminSettingsPage() {
   const isProd = process.env.REACT_APP_ENVIRONMENT === 'production';
@@ -8,10 +9,12 @@ export function AdminSettingsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Platform Settings</h1>
-        <p className="mt-1 text-sm text-slate-500">Runtime security posture, scheduler parameters, and OpenAPI reference.</p>
-      </div>
+      <PageSceneBanner
+        scene="admin-settings"
+        eyebrow="Configuration"
+        title="Platform Settings"
+        subtitle="Runtime configuration, scheduling defaults, and developer documentation reference."
+      />
 
       <div className="grid gap-5 md:grid-cols-2">
         <div className="ss-card p-6">

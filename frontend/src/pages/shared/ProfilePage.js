@@ -5,6 +5,8 @@ import { useToast } from '../../context/ToastContext';
 import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
+import { KLInlineCoin } from '../../components/common/KLCoinLoader';
 
 export function ProfilePage() {
   const { user, setUser } = useAuth();
@@ -45,10 +47,12 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Profile Settings</h1>
-        <p className="mt-1 text-sm text-slate-500">Manage your university account details and department affiliation.</p>
-      </div>
+      <PageSceneBanner
+        scene="profile"
+        eyebrow="Campus Account"
+        title="Profile Settings"
+        subtitle="Manage your university account details and department affiliation."
+      />
 
       <div className="ss-card p-6 sm:p-8">
         <div className="mb-6 flex flex-wrap items-center gap-4 border-b border-slate-100 pb-6">
@@ -87,7 +91,7 @@ export function ProfilePage() {
           </div>
           <div className="sm:col-span-2 flex justify-end">
             <button type="submit" disabled={saving} className="ss-btn-primary">
-              <Save className="h-4 w-4" />
+              {saving ? <KLInlineCoin size={16} /> : <Save className="h-4 w-4" />}
               {saving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>

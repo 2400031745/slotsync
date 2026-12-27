@@ -15,6 +15,8 @@ import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { CardSkeleton, EmptyState, StatCard } from '../../components/common/UIPrimitives';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
+import { PageSceneGraphic } from '../../components/common/PageSceneGraphics';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { BookingTrendChart } from '../../components/charts/AnalyticsCharts';
 import { formatDate, formatTime } from '../../utils/formatters';
@@ -47,10 +49,16 @@ export function UserDashboardPage({ variant = 'STUDENT' }) {
   if (loading) {
     return (
       <div className="space-y-6">
+        <div className="ss-glass flex items-center justify-center rounded-[30px] py-10">
+          <KLCoinLoader
+            size="lg"
+            label={variant === 'FACULTY' ? 'Syncing your faculty workspace…' : 'Syncing your student workspace…'}
+            sublabel="Loading live bookings, waitlist offers, and campus alerts"
+          />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => <CardSkeleton key={i} rows={2} />)}
         </div>
-        <CardSkeleton rows={6} />
       </div>
     );
   }
@@ -74,6 +82,12 @@ export function UserDashboardPage({ variant = 'STUDENT' }) {
                 ? 'Coordinate lecture halls, research labs, advising suites, and waiting-list offers with full scheduling visibility.'
                 : 'Discover labs, meeting rooms, and shared equipment — track reservations, QR check-in passes, and queue offers.'}
             </p>
+          </div>
+          <div className="hidden rounded-3xl border border-white/15 bg-white/10 p-2 backdrop-blur-sm xl:block">
+            <PageSceneGraphic
+              scene={variant === 'FACULTY' ? 'dashboard-faculty' : 'dashboard-student'}
+              className="h-[96px] w-[176px]"
+            />
           </div>
           <div className="flex flex-wrap gap-3">
             <Link to={`${base}/resources`} className="ss-btn-radium">

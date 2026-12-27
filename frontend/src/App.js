@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { SiteConfigProvider } from './context/SiteConfigContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
+import { GlobalTaskCoinIndicator } from './components/common/KLCoinLoader';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { DashboardLayout } from './layouts/DashboardLayout';
 
@@ -42,6 +43,7 @@ function App() {
       <ToastProvider>
         <SiteConfigProvider>
           <AuthProvider>
+          <GlobalTaskCoinIndicator />
           <BrowserRouter>
             <Routes>
               {/* Public Pages */}

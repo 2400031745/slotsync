@@ -17,6 +17,8 @@ import {
 import { Logo } from '../../components/common/Logo';
 import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { AmbientCanvas } from '../../components/common/AmbientCanvas';
+import { PageSceneGraphic } from '../../components/common/PageSceneGraphics';
+import { KLInlineCoin } from '../../components/common/KLCoinLoader';
 import { getHomePathForRole, useAuth } from '../../context/AuthContext';
 import { useSiteConfig } from '../../context/SiteConfigContext';
 import { useToast } from '../../context/ToastContext';
@@ -207,11 +209,16 @@ export function RegisterPage() {
               exit={{ opacity: 0, y: -14 }}
               className="ss-glass-strong rounded-[32px] p-7 sm:p-10"
             >
-              <span className="ss-glass-pill inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-extrabold text-cobalt">
-                <span className="ss-radium-dot h-2 w-2 rounded-full" />
-                KL University · Green Fields, Vaddeswaram
-              </span>
-              <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-cobalt-ink">Create your account</h1>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <span className="ss-glass-pill inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-extrabold text-cobalt">
+                    <span className="ss-radium-dot h-2 w-2 rounded-full" />
+                    KL University · Green Fields, Vaddeswaram
+                  </span>
+                  <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-cobalt-ink">Create your account</h1>
+                </div>
+                <PageSceneGraphic scene="auth-register" className="hidden h-[82px] w-[150px] sm:block" />
+              </div>
               <p className="mt-1.5 text-sm text-slate-500">
                 First-time accounts require a 6-digit email verification code (OTP) sent to your email address.
               </p>
@@ -295,6 +302,7 @@ export function RegisterPage() {
 
                 <div className="sm:col-span-2 pt-2">
                   <button type="submit" disabled={isSubmitting || !regOpen} className="ss-btn-primary w-full py-3.5">
+                    {isSubmitting && <KLInlineCoin size={18} />}
                     {isSubmitting ? 'Sending Verification OTP...' : 'Send 6-Digit Email OTP'}
                     <ArrowRight className="h-4 w-4 text-radium" />
                   </button>
@@ -378,7 +386,7 @@ export function RegisterPage() {
                 </div>
 
                 <button type="submit" disabled={verifying || expirySec === 0} className="ss-btn-radium w-full py-3.5">
-                  <CheckCircle2 className="h-4 w-4" />
+                  {verifying ? <KLInlineCoin size={18} /> : <CheckCircle2 className="h-4 w-4" />}
                   {verifying ? 'Verifying Code...' : 'Verify & Activate Account'}
                 </button>
               </form>

@@ -4,6 +4,8 @@ import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 import { formatRelativeTime } from '../../utils/formatters';
 
 export function NotificationsPage() {
@@ -48,22 +50,27 @@ export function NotificationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Notifications</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {data.unreadCount} unread alert{data.unreadCount === 1 ? '' : 's'} — confirmations, reminders, queue offers, and maintenance notices.
-          </p>
-        </div>
-        {data.unreadCount > 0 && (
-          <button type="button" onClick={markAll} className="ss-btn-secondary text-xs">
-            <CheckCheck className="h-4 w-4" /> Mark All Read
-          </button>
-        )}
-      </div>
+      <PageSceneBanner
+        scene="notifications"
+        eyebrow="Campus Alerts"
+        title="Notifications"
+        subtitle={`${data.unreadCount} unread alert${data.unreadCount === 1 ? '' : 's'} — confirmations, reminders, queue offers, and maintenance notices.`}
+        action={
+          data.unreadCount > 0 ? (
+            <button type="button" onClick={markAll} className="ss-btn-secondary text-xs">
+              <CheckCheck className="h-4 w-4" /> Mark All Read
+            </button>
+          ) : null
+        }
+      />
 
       {loading ? (
-        <CardSkeleton rows={5} />
+        <div className="space-y-4">
+          <div className="ss-glass flex justify-center rounded-3xl py-8">
+            <KLCoinLoader size="md" label="Loading alerts…" />
+          </div>
+          <CardSkeleton rows={3} />
+        </div>
       ) : data.content.length === 0 ? (
         <EmptyState icon={Bell} title="All caught up!" description="You have no notifications yet." />
       ) : (

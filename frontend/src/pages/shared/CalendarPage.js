@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { slotSyncApi } from '../../services/endpoints';
 import { QrPassModal } from '../../components/booking/QrPassModal';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
 import { formatTime } from '../../utils/formatters';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -47,21 +48,23 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Reservation Calendar</h1>
-          <p className="mt-1 text-sm text-slate-500">Click any reservation pill to inspect your booking and QR check-in pass.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setCursor(new Date(year, month - 1, 1))} className="ss-btn-secondary px-3 py-2" aria-label="Previous month">
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <span className="min-w-[150px] text-center text-sm font-bold text-brand-slate">{monthLabel}</span>
-          <button type="button" onClick={() => setCursor(new Date(year, month + 1, 1))} className="ss-btn-secondary px-3 py-2" aria-label="Next month">
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <PageSceneBanner
+        scene="calendar"
+        eyebrow="Monthly Timeline"
+        title="Reservation Calendar"
+        subtitle="Click any reservation pill to inspect your booking and QR check-in pass."
+        action={
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setCursor(new Date(year, month - 1, 1))} className="ss-btn-secondary px-3 py-2" aria-label="Previous month">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="min-w-[132px] text-center text-sm font-bold text-brand-slate dark:text-white">{monthLabel}</span>
+            <button type="button" onClick={() => setCursor(new Date(year, month + 1, 1))} className="ss-btn-secondary px-3 py-2" aria-label="Next month">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        }
+      />
 
       <div className="ss-card overflow-hidden">
         <div className="overflow-x-auto">

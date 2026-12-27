@@ -5,6 +5,8 @@ import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 import { generateIdempotencyKey } from '../../utils/calendarIcs';
 import { formatDate, formatTime, getCountdownMinutes } from '../../utils/formatters';
 
@@ -62,18 +64,25 @@ export function WaitingListPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Smart Waiting List</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          When a space opens up, requests are prioritized fairly and offered automatically.
-        </p>
-        <p className="mt-2 rounded-xl border border-cobalt/15 bg-cobalt-ice/50 px-3.5 py-2 text-xs text-cobalt-deep">
+      <div className="space-y-3">
+        <PageSceneBanner
+          scene="waitlist"
+          eyebrow="Fair Priority Queue"
+          title="Smart Waiting List"
+          subtitle="When a space opens up, requests are prioritized fairly and offered automatically."
+        />
+        <p className="rounded-2xl border border-cobalt/15 bg-cobalt-ice/50 px-4 py-2.5 text-xs text-cobalt-deep dark:border-blue-400/25 dark:bg-[#0D1E3E]/70 dark:text-blue-200">
           Queue ranks can shift as new requests arrive. Exact wait times cannot be promised because offers depend on cancellations. Unaccepted offers pass automatically to the next person.
         </p>
       </div>
 
       {loading ? (
-        <CardSkeleton rows={5} />
+        <div className="space-y-4">
+          <div className="ss-glass flex justify-center rounded-3xl py-8">
+            <KLCoinLoader size="md" label="Checking priority queue…" />
+          </div>
+          <CardSkeleton rows={3} />
+        </div>
       ) : entries.length === 0 ? (
         <EmptyState
           icon={Clock}

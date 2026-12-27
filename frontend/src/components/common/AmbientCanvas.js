@@ -22,6 +22,26 @@ export function AmbientCanvas({ children, className = '' }) {
           className="ss-orb-3 absolute bottom-[-140px] left-[32%] h-[480px] w-[480px] rounded-full blur-[110px]"
           style={{ background: 'radial-gradient(circle, rgba(20,98,232,0.22) 0%, rgba(36,240,142,0.12) 60%, transparent 100%)' }}
         />
+        {/* Subtle ambient architectural orbital arcs visible across every page */}
+        <svg
+          className="ss-orbit absolute -right-40 -top-40 h-[560px] w-[560px] opacity-[0.18] dark:opacity-[0.22]"
+          style={{ animationDuration: '90s' }}
+          viewBox="0 0 400 400"
+          fill="none"
+        >
+          <circle cx="200" cy="200" r="180" stroke="currentColor" className="text-cobalt dark:text-blue-400" strokeWidth="0.9" strokeDasharray="6 10" />
+          <circle cx="200" cy="200" r="132" stroke="currentColor" className="text-radium-deep dark:text-radium" strokeWidth="0.8" strokeDasharray="3 8" />
+          <circle cx="380" cy="200" r="4" fill="#24F08E" />
+        </svg>
+        <svg
+          className="ss-spin-reverse absolute -bottom-48 -left-40 h-[520px] w-[520px] opacity-[0.15] dark:opacity-[0.2]"
+          style={{ animationDuration: '110s' }}
+          viewBox="0 0 400 400"
+          fill="none"
+        >
+          <circle cx="200" cy="200" r="170" stroke="currentColor" className="text-cobalt dark:text-blue-400" strokeWidth="0.9" strokeDasharray="8 12" />
+          <circle cx="30" cy="200" r="4" fill="#1462E8" />
+        </svg>
       </div>
       {children}
     </div>

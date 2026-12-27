@@ -15,6 +15,7 @@ import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { CardSkeleton, EmptyState, StatCard } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { formatDate } from '../../utils/formatters';
 
@@ -118,14 +119,12 @@ export function AdminFeedbackPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-cobalt-ink sm:text-3xl">
-          User Feedback &amp; Bug Reports
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Review student and faculty reports, inspect uploaded screenshots/logs, update status, and send replies directly.
-        </p>
-      </div>
+      <PageSceneBanner
+        scene="admin-feedback"
+        eyebrow="Support Triage"
+        title="User Feedback & Bug Reports"
+        subtitle="Review student and faculty reports, inspect uploaded screenshots or logs, update status, and reply directly."
+      />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Open Reports" value={data?.openCount ?? 0} subtext="Awaiting triage" icon={Bug} accent="amber" />

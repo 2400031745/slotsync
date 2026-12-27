@@ -615,7 +615,128 @@ html.dark .ss-explorer-chip-active {
   .ss-orbit,
   .ss-orb-1,
   .ss-orb-2,
-  .ss-orb-3 {
+  .ss-orb-3,
+  .ss-kl-coin-drop,
+  .ss-kl-coin-spin,
+  .ss-vault-fill,
+  .ss-progress-shimmer,
+  .ss-scan-line,
+  .ss-scan-line-lg,
+  .ss-ripple-ring {
     animation: none !important;
   }
+}
+
+/* ============================================================================
+   GLOBAL DYNAMIC MOTION KIT — Page Scene Banners & KL Rotating Coin Loader
+   ============================================================================ */
+.ss-scene-banner {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(235, 244, 255, 0.72) 60%, rgba(234, 255, 245, 0.68) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 20px 50px -26px rgba(0, 71, 171, 0.24),
+    0 0 0 1px rgba(0, 71, 171, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+}
+
+html.dark .ss-scene-banner {
+  background: linear-gradient(135deg, rgba(11, 24, 52, 0.90) 0%, rgba(7, 17, 38, 0.85) 60%, rgba(6, 28, 38, 0.84) 100%);
+  border: 1px solid rgba(99, 164, 255, 0.24);
+  box-shadow:
+    0 22px 54px -26px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* 3D Rotating KL Coin dropping into an isometric vault box */
+.ss-coin-perspective {
+  perspective: 420px;
+}
+
+@keyframes ss-kl-spin-y {
+  0% { transform: rotateY(0deg); }
+  50% { transform: rotateY(180deg); }
+  100% { transform: rotateY(360deg); }
+}
+
+@keyframes ss-kl-drop-in {
+  0% {
+    transform: translateY(-6px) scale(0.84);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(4px) scale(1);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(58%) scale(0.92);
+  }
+  88% {
+    opacity: 0;
+    transform: translateY(82%) scale(0.68);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(82%) scale(0.68);
+  }
+}
+
+@keyframes ss-vault-rise {
+  0% { transform: translateY(48px); }
+  50% { transform: translateY(14px); }
+  85% { transform: translateY(4px); }
+  100% { transform: translateY(48px); }
+}
+
+@keyframes ss-shimmer-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(220%); }
+}
+
+@keyframes ss-scan-sweep {
+  0%, 100% { transform: translateY(0px); opacity: 0.7; }
+  50% { transform: translateY(44px); opacity: 1; }
+}
+
+@keyframes ss-scan-sweep-lg {
+  0%, 100% { transform: translateY(0px); opacity: 0.75; }
+  50% { transform: translateY(48px); opacity: 1; }
+}
+
+@keyframes ss-ripple-out {
+  0% { transform: scale(0.82); opacity: 0.85; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+.ss-kl-coin-spin {
+  transform-style: preserve-3d;
+  animation: ss-kl-spin-y 1.35s linear infinite;
+}
+
+.ss-kl-coin-drop {
+  animation: ss-kl-drop-in 2.16s cubic-bezier(0.32, 0.08, 0.45, 1) infinite;
+}
+
+.ss-vault-fill {
+  animation: ss-vault-rise 3.4s ease-in-out infinite;
+}
+
+.ss-progress-shimmer {
+  animation: ss-shimmer-slide 1.6s ease-in-out infinite;
+}
+
+.ss-scan-line {
+  animation: ss-scan-sweep 2.2s ease-in-out infinite;
+}
+
+.ss-scan-line-lg {
+  animation: ss-scan-sweep-lg 2.4s ease-in-out infinite;
+}
+
+.ss-ripple-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ss-ripple-out 2.8s ease-out infinite;
 }

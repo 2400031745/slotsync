@@ -20,6 +20,7 @@ import {
 } from '../../components/resources/InteractiveVenueCard';
 import { CapacityArcGauge, getCategoryMeta } from '../../components/resources/VenueVectorGraphics';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 import { Modal } from '../../components/common/Modal';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { GlassPublicHeader, AmbientCanvas } from '../../components/common/GlassShell';
@@ -335,10 +336,15 @@ export function ResourceExplorerPage({ standalone = false, detailPrefix = '/reso
 
       {/* 3. Dynamic Results Stage (Spotlight / Gallery / Blueprint) */}
       {loading ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <CardSkeleton key={i} rows={4} />
-          ))}
+        <div className="space-y-6">
+          <div className="ss-glass flex justify-center rounded-[28px] py-8">
+            <KLCoinLoader size="md" label="Loading KL campus spaces…" sublabel="Fetching photos, capacities, and availability" />
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <CardSkeleton key={i} rows={3} />
+            ))}
+          </div>
         </div>
       ) : resources.length === 0 ? (
         <EmptyState

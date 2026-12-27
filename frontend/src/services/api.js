@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { beginTask, endTask, shouldTrackRequest } from '../utils/taskActivity';
 
 // In production builds (Docker / Railway), ALWAYS route through the same-origin Nginx /api proxy
 // so HttpOnly refresh cookies are 1st-party and NEVER blocked by Safari/Chrome/Brave/Incognito on reload.
@@ -47,6 +48,10 @@ api.interceptors.request.use((config) => {
   if (inMemoryAccessToken) {
     config.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
+  if (shouldTrackRequest(config) && !config._taskTracked) {
+    config._taskTracked = true;
+    beginTask(config);
+  }
   return config;
 });
 
@@ -65,9 +70,19 @@ function processQueue(error, newToken = null) {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.config?._taskTracked) {
+      response.config._taskTracked = false;
+      endTask();
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
+    if (originalRequest?._taskTracked) {
+      originalRequest._taskTracked = false;
+      endTask();
+    }
     const status = error.response?.status;
     const isAuthRoute = originalRequest?.url?.includes('/auth/login')
       || originalRequest?.url?.includes('/auth/register')

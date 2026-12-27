@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { CardSkeleton } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
 import { Modal } from '../../components/common/Modal';
 import { formatDate, formatTime } from '../../utils/formatters';
 
@@ -85,16 +86,16 @@ export function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-cobalt-ink sm:text-3xl">
-          {isDev ? 'Users & Role Control' : 'User Management'}
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {isDev
+      <PageSceneBanner
+        scene="admin-users"
+        eyebrow="Campus Directory"
+        title={isDev ? 'Users & Role Control' : 'User Management'}
+        subtitle={
+          isDev
             ? 'Manage user accounts, status, and role permissions.'
-            : 'Manage student and faculty access and account status.'}
-        </p>
-      </div>
+            : 'Manage student and faculty access and account status.'
+        }
+      />
 
       <div className="ss-glass flex flex-wrap gap-3 p-4">
         <div className="relative flex-1 min-w-[220px]">

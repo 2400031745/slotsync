@@ -5,6 +5,8 @@ import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 import { formatDate, formatDateTime, formatTime } from '../../utils/formatters';
 
 export function AdminWaitlistPage() {
@@ -33,23 +35,30 @@ export function AdminWaitlistPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Queue & Waiting List</h1>
-          <p className="mt-1 text-sm text-slate-500">Monitor priority-scored queue entries, active offers, and expiration history.</p>
-        </div>
-        <select className="ss-input w-44" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All Statuses</option>
-          <option value="WAITING">Waiting</option>
-          <option value="OFFERED">Offered</option>
-          <option value="ACCEPTED">Accepted</option>
-          <option value="EXPIRED">Expired</option>
-          <option value="CANCELLED">Cancelled</option>
-        </select>
-      </div>
+      <PageSceneBanner
+        scene="admin-waitlist"
+        eyebrow="Priority Balancer"
+        title="Queue & Waiting List"
+        subtitle="Monitor priority-scored queue entries, active offers, and expiration history."
+        action={
+          <select className="ss-input w-40" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All Statuses</option>
+            <option value="WAITING">Waiting</option>
+            <option value="OFFERED">Offered</option>
+            <option value="ACCEPTED">Accepted</option>
+            <option value="EXPIRED">Expired</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+        }
+      />
 
       {loading ? (
-        <CardSkeleton rows={5} />
+        <div className="space-y-4">
+          <div className="ss-glass flex justify-center rounded-3xl py-8">
+            <KLCoinLoader size="md" label="Sorting priority queue…" />
+          </div>
+          <CardSkeleton rows={3} />
+        </div>
       ) : result.content.length === 0 ? (
         <EmptyState icon={Clock} title="No waiting-list entries" description="Entries matching the selected filter will appear here." />
       ) : (

@@ -4,6 +4,8 @@ import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 import { formatDateTime } from '../../utils/formatters';
 
 export function AdminAuditLogsPage() {
@@ -36,10 +38,12 @@ export function AdminAuditLogsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Security Audit Logs</h1>
-        <p className="mt-1 text-sm text-slate-500">Immutable record of authentications, bookings, cancellations, waitlist promotions, and admin changes.</p>
-      </div>
+      <PageSceneBanner
+        scene="admin-audit"
+        eyebrow="Activity Ledger"
+        title="Security Audit Logs"
+        subtitle="Immutable record of authentications, bookings, cancellations, queue promotions, and admin changes."
+      />
 
       <div className="ss-card flex flex-wrap gap-3 p-4">
         <div className="relative flex-1 min-w-[200px]">
@@ -50,7 +54,12 @@ export function AdminAuditLogsPage() {
       </div>
 
       {loading ? (
-        <CardSkeleton rows={8} />
+        <div className="space-y-4">
+          <div className="ss-glass flex justify-center rounded-3xl py-8">
+            <KLCoinLoader size="md" label="Loading activity logs…" />
+          </div>
+          <CardSkeleton rows={5} />
+        </div>
       ) : result.content.length === 0 ? (
         <EmptyState icon={ShieldCheck} title="No audit logs found" description="Try widening your filter criteria." />
       ) : (

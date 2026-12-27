@@ -20,6 +20,7 @@ import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { PageSceneGraphic } from '../../components/common/PageSceneGraphics';
 import { formatDate } from '../../utils/formatters';
 
 const CATEGORIES = [
@@ -206,9 +207,14 @@ export function FeedbackPage() {
               Share suggestions, report booking bugs, or upload screenshots &amp; log files so our admin and developer team can resolve issues quickly.
             </p>
           </div>
-          <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-right backdrop-blur-md">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-radium">My Reports</p>
-            <p className="text-xl font-extrabold">{reports.length}</p>
+          <div className="flex items-center gap-4">
+            <div className="hidden rounded-2xl border border-white/15 bg-white/10 p-1.5 backdrop-blur-sm sm:block">
+              <PageSceneGraphic scene="feedback" className="h-[74px] w-[140px]" />
+            </div>
+            <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-right backdrop-blur-md">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-radium">My Reports</p>
+              <p className="text-xl font-extrabold">{reports.length}</p>
+            </div>
           </div>
         </div>
       </div>

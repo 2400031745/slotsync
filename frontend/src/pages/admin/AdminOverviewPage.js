@@ -14,6 +14,8 @@ import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { CardSkeleton, StatCard } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 import {
   BookingTrendChart,
   CategoryPieChart,
@@ -36,8 +38,15 @@ export function AdminOverviewPage() {
   if (loading) {
     return (
       <div className="space-y-6">
+        <div className="ss-glass flex justify-center rounded-[30px] py-10">
+          <KLCoinLoader
+            size="lg"
+            label="Loading administration overview…"
+            sublabel="Collecting live campus metrics, queues, and utilization trends"
+          />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => <CardSkeleton key={i} rows={2} />)}
+          {Array.from({ length: 4 }).map((_, i) => <CardSkeleton key={i} rows={2} />)}
         </div>
       </div>
     );
@@ -45,24 +54,22 @@ export function AdminOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">
-            Administration Overview
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Real-time database-backed visibility into campus resources, reservations, queues, and utilization.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link to="/admin/bookings" className="ss-btn-secondary text-xs">
-            Pending Approvals ({data?.pendingRequests ?? 0})
-          </Link>
-          <Link to="/admin/resources" className="ss-btn-primary text-xs">
-            Manage Resources
-          </Link>
-        </div>
-      </div>
+      <PageSceneBanner
+        scene="admin-overview"
+        eyebrow="Operations Command"
+        title="Administration Overview"
+        subtitle="Real-time visibility into campus resources, reservations, queues, and utilization."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Link to="/admin/bookings" className="ss-btn-secondary text-xs">
+              Approvals ({data?.pendingRequests ?? 0})
+            </Link>
+            <Link to="/admin/resources" className="ss-btn-primary text-xs">
+              Manage Resources
+            </Link>
+          </div>
+        }
+      />
 
       {/* 8 KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

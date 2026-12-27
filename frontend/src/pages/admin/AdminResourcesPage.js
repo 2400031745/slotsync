@@ -6,6 +6,8 @@ import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Modal } from '../../components/common/Modal';
 import { CardSkeleton } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 
 const EMPTY_FORM = {
   name: '',
@@ -256,18 +258,25 @@ export function AdminResourcesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Resource Management</h1>
-          <p className="mt-1 text-sm text-slate-500">Create, edit, configure booking rules, upload photos, and schedule maintenance blocks.</p>
-        </div>
-        <button type="button" onClick={openCreate} className="ss-btn-primary">
-          <Plus className="h-4 w-4" /> Add Resource
-        </button>
-      </div>
+      <PageSceneBanner
+        scene="admin-resources"
+        eyebrow="Campus Catalog"
+        title="Resource Management"
+        subtitle="Create, edit, configure booking rules, upload photos, and schedule maintenance blocks."
+        action={
+          <button type="button" onClick={openCreate} className="ss-btn-primary">
+            <Plus className="h-4 w-4" /> Add Resource
+          </button>
+        }
+      />
 
       {loading ? (
-        <CardSkeleton rows={6} />
+        <div className="space-y-4">
+          <div className="ss-glass flex justify-center rounded-3xl py-8">
+            <KLCoinLoader size="md" label="Loading campus catalog…" />
+          </div>
+          <CardSkeleton rows={4} />
+        </div>
       ) : (
         <div className="ss-card overflow-hidden">
           <div className="overflow-x-auto">

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { getHomePathForRole, useAuth } from '../context/AuthContext';
+import { KLCoinLoader } from '../components/common/KLCoinLoader';
 
 export function ProtectedRoute({ allowedRoles, children }) {
   const { user, isAuthenticated, initializing, sessionEndReason } = useAuth();
@@ -8,12 +9,12 @@ export function ProtectedRoute({ allowedRoles, children }) {
 
   if (initializing) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-snow dark:bg-[#050C1B]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-cobalt-ice border-t-cobalt" />
-          <p className="text-sm font-medium text-slate-500">Restoring secure session...</p>
-        </div>
-      </div>
+      <KLCoinLoader
+        fullPage
+        size="lg"
+        label="Opening your KL workspace…"
+        sublabel="Checking your active session securely"
+      />
     );
   }
 

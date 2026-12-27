@@ -15,6 +15,8 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ThemeToggle } from './components/common/ThemeToggle';
 import { SessionTimeoutModal } from './components/common/SessionTimeoutModal';
 import { StatusBadge } from './components/common/StatusBadge';
+import { KLCoinLoader } from './components/common/KLCoinLoader';
+import { PageSceneBanner } from './components/common/PageSceneGraphics';
 
 jest.mock('./services/api', () => ({
   __esModule: true,
@@ -337,5 +339,17 @@ describe('SlotSync Frontend Core Workflows', () => {
         expect.objectContaining({ categoryId: '2' })
       );
     });
+  });
+
+  test('renders KL rotating coin vault loader and page scene banner cleanly', () => {
+    renderWithProviders(
+      <>
+        <KLCoinLoader size="lg" label="Syncing KL campus…" sublabel="Updating room schedules" />
+        <PageSceneBanner scene="bookings" eyebrow="Live" title="Booking Scene" subtitle="Animated artwork active" />
+      </>
+    );
+    expect(screen.getAllByText('KL').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText(/Syncing KL campus/i)).toBeInTheDocument();
+    expect(screen.getByText(/Booking Scene/i)).toBeInTheDocument();
   });
 });

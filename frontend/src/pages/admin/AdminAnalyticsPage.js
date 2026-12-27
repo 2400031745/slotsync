@@ -3,6 +3,8 @@ import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { CardSkeleton, StatCard } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 import {
   BookingTrendChart,
   CategoryPieChart,
@@ -34,27 +36,42 @@ export function AdminAnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Utilization Analytics</h1>
-          <p className="mt-1 text-sm text-slate-500">Analyze daily, weekly, and monthly trends, cancellation ratios, and room efficiency.</p>
-        </div>
-        <div className="flex gap-2">
-          {['daily', 'weekly', 'monthly'].map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setPeriod(p)}
-              className={`rounded-xl px-4 py-2 text-xs font-bold capitalize ${period === p ? 'bg-brand-primary text-white' : 'bg-white border border-surface-border text-slate-600'}`}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-      </div>
+      <PageSceneBanner
+        scene="admin-analytics"
+        eyebrow="Campus Insights"
+        title="Utilization Analytics"
+        subtitle="Analyze daily, weekly, and monthly trends, cancellation ratios, and room efficiency."
+        action={
+          <div className="flex gap-2">
+            {['daily', 'weekly', 'monthly'].map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPeriod(p)}
+                className={`rounded-xl px-4 py-2 text-xs font-bold capitalize transition-all ${
+                  period === p
+                    ? 'bg-cobalt text-white shadow-sm dark:bg-radium dark:ss-on-radium'
+                    : 'border border-cobalt/15 bg-white/80 text-slate-600 dark:border-blue-400/25 dark:bg-[#0D1E3E]/85 dark:text-blue-200'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {loading ? (
-        <CardSkeleton rows={8} />
+        <div className="space-y-4">
+          <div className="ss-glass flex justify-center rounded-3xl py-10">
+            <KLCoinLoader
+              size="lg"
+              label="Crunching campus analytics…"
+              sublabel="Aggregating booking waves, peak hours, and utilization"
+            />
+          </div>
+          <CardSkeleton rows={4} />
+        </div>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

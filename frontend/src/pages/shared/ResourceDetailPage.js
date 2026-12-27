@@ -21,6 +21,8 @@ import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { QrPassModal } from '../../components/booking/QrPassModal';
 import { GlassPublicHeader, AmbientCanvas } from '../../components/common/GlassShell';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
+import { VenueBlueprintGraphic, CapacityArcGauge } from '../../components/resources/VenueVectorGraphics';
 import { generateIdempotencyKey } from '../../utils/calendarIcs';
 import { formatDate, formatTime, tomorrowIso } from '../../utils/formatters';
 
@@ -239,9 +241,12 @@ export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) 
   };
 
   const body = loading ? (
-    <div className="space-y-4">
-      <div className="ss-skeleton h-72 w-full rounded-2xl" />
-      <div className="ss-skeleton h-40 w-full rounded-2xl" />
+    <div className="ss-glass flex min-h-[380px] items-center justify-center rounded-[30px] p-8">
+      <KLCoinLoader
+        size="lg"
+        label="Loading space blueprint…"
+        sublabel="Fetching live schedule rules, photos, and slot availability"
+      />
     </div>
   ) : !resource ? (
     <div className="ss-card p-10 text-center">
@@ -265,6 +270,13 @@ export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) 
                 alt={resource.name}
                 className="h-full w-full object-cover"
               />
+              {/* Delicate Live Blueprint HUD Overlay Corner */}
+              <div className="pointer-events-none absolute right-4 top-4 hidden h-28 w-44 overflow-hidden rounded-2xl border border-white/25 bg-[#041028]/55 p-2 backdrop-blur-md sm:block" aria-hidden="true">
+                <VenueBlueprintGraphic slug={resource.categorySlug} variant="overlay" showFrame className="h-full w-full" />
+              </div>
+              <div className="pointer-events-none absolute left-4 top-4 rounded-2xl border border-white/25 bg-[#041028]/55 p-1 backdrop-blur-md">
+                <CapacityArcGauge capacity={resource.capacity} bookingMode={resource.bookingMode} size={44} />
+              </div>
               <div className="absolute inset-0 bg-gradient-to-t from-brand-navy/80 via-transparent to-transparent" />
               <div className="absolute bottom-5 left-5 right-5 text-white">
                 <div className="flex flex-wrap items-center justify-between gap-2">

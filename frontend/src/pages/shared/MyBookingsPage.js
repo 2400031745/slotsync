@@ -5,6 +5,8 @@ import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 import { Modal } from '../../components/common/Modal';
 import { QrPassModal } from '../../components/booking/QrPassModal';
 import { downloadBookingIcs } from '../../utils/calendarIcs';
@@ -64,12 +66,12 @@ export function MyBookingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">My Bookings</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          View reservations, open digital QR check-in passes, or release slots you no longer need.
-        </p>
-      </div>
+      <PageSceneBanner
+        scene="bookings"
+        eyebrow="KL Reservations"
+        title="My Bookings"
+        subtitle="View reservations, open digital QR check-in passes, or release slots you no longer need."
+      />
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-surface-border pb-3">
@@ -90,7 +92,12 @@ export function MyBookingsPage() {
       </div>
 
       {loading ? (
-        <CardSkeleton rows={6} />
+        <div className="space-y-4">
+          <div className="ss-glass flex justify-center rounded-3xl py-8">
+            <KLCoinLoader size="md" label="Loading your bookings…" />
+          </div>
+          <CardSkeleton rows={4} />
+        </div>
       ) : result.content.length === 0 ? (
         <EmptyState
           icon={Calendar}

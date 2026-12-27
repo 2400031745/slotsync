@@ -5,6 +5,8 @@ import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
+import { PageSceneBanner } from '../../components/common/PageSceneGraphics';
+import { KLCoinLoader } from '../../components/common/KLCoinLoader';
 import { Modal } from '../../components/common/Modal';
 import { formatDate, formatTime } from '../../utils/formatters';
 
@@ -73,10 +75,12 @@ export function AdminBookingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Booking Management</h1>
-        <p className="mt-1 text-sm text-slate-500">Approve/reject gated resources, monitor check-ins, and cancel bookings with audit trails.</p>
-      </div>
+      <PageSceneBanner
+        scene="admin-bookings"
+        eyebrow="Approval Queue"
+        title="Booking Management"
+        subtitle="Approve or reject gated resources, monitor check-ins, and cancel bookings cleanly."
+      />
 
       <div className="ss-card flex flex-wrap gap-3 p-4">
         <div className="relative flex-1 min-w-[220px]">
@@ -96,7 +100,12 @@ export function AdminBookingsPage() {
       </div>
 
       {loading ? (
-        <CardSkeleton rows={6} />
+        <div className="space-y-4">
+          <div className="ss-glass flex justify-center rounded-3xl py-8">
+            <KLCoinLoader size="md" label="Loading booking ledger…" />
+          </div>
+          <CardSkeleton rows={4} />
+        </div>
       ) : result.content.length === 0 ? (
         <EmptyState title="No bookings match filters" description="Try changing the status filter or search query." />
       ) : (

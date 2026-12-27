@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -110,6 +110,7 @@ export function DashboardLayout() {
   const { user, logout } = useAuth();
   const { config } = useSiteConfig();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
 
   // Sliding window drawer starts CLOSED by default so users enjoy full Apple Liquid Glass canvas,
@@ -382,7 +383,14 @@ export function DashboardLayout() {
         </header>
 
         <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <Outlet />
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </div>
     </AmbientCanvas>

@@ -5,6 +5,7 @@ import { ArrowRight, Building2, Calendar, MapPin, Users } from 'lucide-react';
 import { slotSyncApi } from '../../services/endpoints';
 import { getHomePathForRole, useAuth } from '../../context/AuthContext';
 import { AmbientCanvas, GlassPublicHeader } from '../../components/common/GlassShell';
+import { PageSceneGraphic } from '../../components/common/PageSceneGraphics';
 
 // Stylized architectural coordinates covering KL University Green Fields, Vaddeswaram campus layout
 const CAMPUS_BLOCKS = [
@@ -64,7 +65,8 @@ export function CampusMapPage({ standalone = false }) {
             Explore building availability, campus spaces, and upcoming events.
           </p>
         </div>
-        <div className="flex items-center gap-4 text-xs font-bold text-slate-600">
+        <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-slate-600 dark:text-blue-100">
+          <PageSceneGraphic scene="campus-map" className="hidden h-[72px] w-[134px] md:block" />
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-radium shadow-[0_0_8px_#24F08E]" /> Open Capacity</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-cobalt" /> Active Bookings</span>
         </div>

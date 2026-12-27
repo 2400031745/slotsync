@@ -8,6 +8,8 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail } from
 import { Logo } from '../../components/common/Logo';
 import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { AmbientCanvas } from '../../components/common/AmbientCanvas';
+import { PageSceneGraphic } from '../../components/common/PageSceneGraphics';
+import { KLInlineCoin } from '../../components/common/KLCoinLoader';
 import { getHomePathForRole, useAuth } from '../../context/AuthContext';
 import { useSiteConfig } from '../../context/SiteConfigContext';
 import { useToast } from '../../context/ToastContext';
@@ -105,6 +107,9 @@ export function LoginPage() {
         >
           <div className="ss-orbit pointer-events-none absolute -bottom-24 -right-24 h-64 w-64 rounded-full border border-dashed border-radium/35" />
           <Link to="/"><Logo light siteName={config.site_name} /></Link>
+          <div className="relative z-10 my-4 flex justify-center rounded-3xl border border-white/15 bg-white/5 p-3 backdrop-blur-sm">
+            <PageSceneGraphic scene="auth-login" className="h-[116px] w-[210px]" />
+          </div>
           <div className="relative z-10">
             <h2 className="text-3xl font-extrabold leading-tight tracking-tight">
               Fluid Access to Every Campus Space.
@@ -199,6 +204,7 @@ export function LoginPage() {
             </div>
 
             <button type="submit" disabled={isSubmitting} className="ss-btn-primary w-full py-3.5">
+              {isSubmitting && <KLInlineCoin size={18} />}
               {isSubmitting ? 'Signing in...' : 'Sign In'}
               <ArrowRight className="h-4 w-4 text-radium" />
             </button>
