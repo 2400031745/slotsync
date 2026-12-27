@@ -8,6 +8,7 @@ import { RegisterPage } from './pages/public/RegisterPage';
 import { FeedbackPage } from './pages/shared/FeedbackPage';
 import { ScannerPage } from './pages/shared/ScannerPage';
 import { WaitingListPage } from './pages/shared/WaitingListPage';
+import { ResourceExplorerPage } from './pages/shared/ResourceExplorerPage';
 import { ToastProvider } from './context/ToastContext';
 import { SiteConfigProvider } from './context/SiteConfigContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -44,6 +45,9 @@ jest.mock('./services/endpoints', () => ({
     getMyWaitlist: jest.fn(),
     scannerVerify: jest.fn(),
     scannerCheckIn: jest.fn(),
+    getCategories: jest.fn(),
+    getBuildings: jest.fn(),
+    getResources: jest.fn(),
   },
 }));
 
@@ -101,6 +105,72 @@ beforeEach(() => {
         seatsReserved: 1,
         attendeeName: 'Test Student',
         status: 'CONFIRMED',
+      },
+    },
+  });
+  slotSyncApi.getCategories.mockResolvedValue({
+    data: {
+      success: true,
+      data: [
+        { id: 1, name: 'Seminar Halls', slug: 'seminar-halls' },
+        { id: 2, name: 'Computer Laboratories', slug: 'computer-labs' },
+      ],
+    },
+  });
+  slotSyncApi.getBuildings.mockResolvedValue({
+    data: { success: true, data: ['Central Block', 'C-Block'] },
+  });
+  slotSyncApi.getResources.mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        content: [
+          {
+            id: 10,
+            name: 'Peacock Hall',
+            code: 'HALL-PEA-01',
+            categoryId: 1,
+            categoryName: 'Seminar Halls',
+            categorySlug: 'seminar-halls',
+            building: 'Central Block',
+            floor: 'Ground Floor',
+            roomNumber: 'CB-G01',
+            capacity: 1200,
+            bookingMode: 'EXCLUSIVE',
+            description: 'Flagship campus convention hall with acoustic baffling.',
+            facilities: ['4K LED Wall', 'Line Array Audio'],
+            imageUrl: '/images/convention-center.jpg',
+            minBookingMinutes: 60,
+            maxBookingMinutes: 480,
+            slotIncrementMinutes: 30,
+            requiresApproval: true,
+            status: 'ACTIVE',
+          },
+          {
+            id: 11,
+            name: 'CODE AI & Deep Learning Lab',
+            code: 'LAB-CODE-C401',
+            categoryId: 2,
+            categoryName: 'Computer Laboratories',
+            categorySlug: 'computer-labs',
+            building: 'C-Block',
+            floor: '4th Floor',
+            roomNumber: 'C-401',
+            capacity: 60,
+            bookingMode: 'SHARED_CAPACITY',
+            description: 'GPU workstation cluster for research and coding.',
+            facilities: ['RTX Nodes', 'Dual Displays'],
+            imageUrl: '/images/computer-lab.jpg',
+            minBookingMinutes: 60,
+            maxBookingMinutes: 240,
+            slotIncrementMinutes: 30,
+            requiresApproval: false,
+            status: 'ACTIVE',
+          },
+        ],
+        page: 0,
+        totalPages: 1,
+        totalElements: 2,
       },
     },
   });
@@ -236,5 +306,36 @@ describe('SlotSync Frontend Core Workflows', () => {
     expect(onExtend).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: /Sign Out Now/i }));
     expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
+  test('explore resources page renders interactive constellation, view switcher, and compare dock', async () => {
+    renderWithProviders(<ResourceExplorerPage />);
+    await waitFor(() => {
+      expect(screen.getAllByText(/Living Spaces/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/Peacock Hall/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/CODE AI & Deep Learning Lab/i).length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Spotlight featured badge visible by default
+    expect(screen.getByText(/Featured Space/i)).toBeInTheDocument();
+
+    // Switch layout to Blueprint architectural strips
+    await userEvent.click(screen.getByRole('tab', { name: /Blueprint/i }));
+    await waitFor(() => {
+      expect(screen.queryByText(/Featured Space/i)).not.toBeInTheDocument();
+      expect(screen.getAllByText(/Peacock Hall/i).length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Select a venue to compare and confirm dock appears
+    await userEvent.click(screen.getByRole('button', { name: /Compare Peacock Hall/i }));
+    expect(screen.getByText(/1\/3 selected/i)).toBeInTheDocument();
+
+    // Click constellation orbital node for Computer Laboratories
+    await userEvent.click(screen.getByRole('button', { name: /Computer Laboratories \(1 space\)/i }));
+    await waitFor(() => {
+      expect(slotSyncApi.getResources).toHaveBeenCalledWith(
+        expect.objectContaining({ categoryId: '2' })
+      );
+    });
   });
 });

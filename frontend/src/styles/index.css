@@ -425,3 +425,197 @@ html.dark .bg-blue-50 {
   border-color: rgba(96, 165, 250, 0.38) !important;
   color: #bfdbfe !important;
 }
+
+/* ============================================================================
+   EXPLORE SPACES — Architectural Living Atlas, Kinetic Blueprints & 3D Lenses
+   ============================================================================ */
+@layer utilities {
+  .ss-on-radium {
+    color: #02204d !important;
+  }
+}
+
+.ss-atlas-shell {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(235, 243, 255, 0.72) 55%, rgba(236, 255, 245, 0.68) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 24px 64px -28px rgba(0, 71, 171, 0.25),
+    0 0 0 1px rgba(0, 71, 171, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+}
+
+html.dark .ss-atlas-shell {
+  background:
+    linear-gradient(145deg, rgba(11, 24, 52, 0.90) 0%, rgba(7, 17, 38, 0.86) 60%, rgba(6, 26, 36, 0.84) 100%);
+  border: 1px solid rgba(99, 164, 255, 0.24);
+  box-shadow:
+    0 26px 70px -28px rgba(0, 0, 0, 0.82),
+    0 0 0 1px rgba(36, 240, 142, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ss-venue-card {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(244, 249, 255, 0.68) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 18px 44px -22px rgba(0, 71, 171, 0.20),
+    0 0 0 1px rgba(0, 71, 171, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  transition: box-shadow 300ms ease, border-color 300ms ease;
+}
+
+.ss-venue-card:hover {
+  border-color: rgba(36, 240, 142, 0.50);
+  box-shadow:
+    0 28px 60px -24px rgba(0, 71, 171, 0.30),
+    0 0 0 1px rgba(36, 240, 142, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+html.dark .ss-venue-card {
+  background: linear-gradient(155deg, rgba(13, 27, 56, 0.84) 0%, rgba(8, 18, 38, 0.78) 100%);
+  border: 1px solid rgba(99, 164, 255, 0.22);
+  box-shadow:
+    0 20px 50px -24px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.dark .ss-venue-card:hover {
+  border-color: rgba(36, 240, 142, 0.55);
+  box-shadow:
+    0 28px 62px -24px rgba(0, 0, 0, 0.88),
+    0 0 28px -10px rgba(36, 240, 142, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.ss-blueprint-paper {
+  background-color: rgba(244, 248, 255, 0.86);
+  background-image:
+    linear-gradient(to right, rgba(0, 71, 171, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 71, 171, 0.055) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+html.dark .ss-blueprint-paper {
+  background-color: rgba(5, 14, 32, 0.90);
+  background-image:
+    linear-gradient(to right, rgba(99, 164, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(99, 164, 255, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.ss-explorer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0.375rem 0.8rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #1e3a6b;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(0, 71, 171, 0.14);
+  backdrop-filter: blur(12px);
+  transition: all 180ms ease;
+}
+
+.ss-explorer-chip:hover {
+  border-color: rgba(0, 71, 171, 0.38);
+  color: #0047ab;
+}
+
+.ss-explorer-chip-active {
+  color: #ffffff;
+  background: linear-gradient(135deg, #0047ab, #1462e8);
+  border-color: transparent;
+  box-shadow: 0 8px 20px -10px rgba(0, 71, 171, 0.55);
+}
+
+html.dark .ss-explorer-chip {
+  color: #c8ddff;
+  background: rgba(13, 30, 62, 0.80);
+  border-color: rgba(99, 164, 255, 0.24);
+}
+
+html.dark .ss-explorer-chip:hover {
+  border-color: rgba(36, 240, 142, 0.45);
+  color: #ffffff;
+}
+
+html.dark .ss-explorer-chip-active {
+  color: #02204d;
+  background: linear-gradient(135deg, #24f08e, #5effb4);
+  border-color: transparent;
+  box-shadow: 0 8px 22px -10px rgba(36, 240, 142, 0.55);
+}
+
+.ss-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.ss-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Kinetic SVG blueprint animations */
+@keyframes ss-dash-march {
+  to { stroke-dashoffset: -40; }
+}
+@keyframes ss-float-gentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes ss-pulse-node {
+  0%, 100% { opacity: 0.72; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.16); }
+}
+@keyframes ss-eq-bounce {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1.12); }
+}
+@keyframes ss-spin-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.ss-radar-sweep {
+  animation: ss-spin-slow 13s linear infinite;
+}
+.ss-dash-flow {
+  animation: ss-dash-march 2.4s linear infinite;
+}
+.ss-float-node {
+  animation: ss-float-gentle 3.8s ease-in-out infinite;
+}
+.ss-pulse-soft {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ss-pulse-node 2.6s ease-in-out infinite;
+}
+.ss-eq-bar {
+  animation: ss-eq-bounce 1.35s ease-in-out infinite;
+}
+.ss-spin-reverse {
+  animation: ss-spin-ccw 14s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-radar-sweep,
+  .ss-dash-flow,
+  .ss-float-node,
+  .ss-pulse-soft,
+  .ss-eq-bar,
+  .ss-spin-reverse,
+  .ss-orbit,
+  .ss-orb-1,
+  .ss-orb-2,
+  .ss-orb-3 {
+    animation: none !important;
+  }
+}
