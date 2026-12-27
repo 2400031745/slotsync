@@ -319,7 +319,7 @@ public class BookingService {
 
     @Transactional
     public BookingDto checkInByQr(String qrToken, User actor, String ipAddress) {
-        Booking booking = bookingRepository.findByQrToken(qrToken.trim())
+        Booking booking = bookingRepository.findByQrTokenForUpdate(qrToken.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Invalid QR check-in token."));
 
         boolean isOwner = booking.getUser().getId().equals(actor.getId());
@@ -329,6 +329,21 @@ public class BookingService {
         }
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new BadRequestException("Only confirmed bookings can be checked in.");
+        }
+
+        // Enforce check-in window strictly in campus time (IST): [start - 15 min, end]
+        LocalDateTime now = LocalDateTime.now(campusClock);
+        LocalDateTime earliest = booking.getStartDateTime().minusMinutes(15);
+        LocalDateTime latest = booking.getEndDateTime();
+        if (now.isBefore(earliest)) {
+            throw new BadRequestException(
+                    "Check-in opens 15 minutes before the slot starts (from "
+                            + earliest.toLocalDate() + " " + earliest.toLocalTime() + " IST).");
+        }
+        if (now.isAfter(latest)) {
+            throw new BadRequestException(
+                    "The check-in window for this reservation closed at "
+                            + latest.toLocalDate() + " " + latest.toLocalTime() + " IST.");
         }
 
         booking.setStatus(BookingStatus.CHECKED_IN);

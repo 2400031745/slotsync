@@ -93,22 +93,49 @@ export function QrPassModal({ booking, open, onClose, onUpdated }) {
           </div>
         </div>
 
-        <div className="flex gap-3">
-          {booking.status === 'CONFIRMED' && (
-            <button
-              type="button"
-              onClick={handleCheckIn}
-              disabled={checkingIn}
-              className="ss-btn-primary flex-1"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {checkingIn ? 'Checking in...' : 'Check In Now'}
-            </button>
-          )}
-          <button type="button" onClick={onClose} className="ss-btn-secondary flex-1">
-            Close
-          </button>
-        </div>
+        {(() => {
+          // Check-in window matches backend rule: [start - 15 min, end] in IST (UTC+05:30)
+          const parseIstMs = (dateStr, timeStr) => {
+            if (!dateStr || !timeStr) return null;
+            const hhmmss = timeStr.length === 5 ? `${timeStr}:00` : timeStr;
+            return Date.parse(`${dateStr}T${hhmmss}+05:30`);
+          };
+          const startMs = parseIstMs(booking.bookingDate, booking.startTime);
+          const endMs = parseIstMs(booking.bookingDate, booking.endTime);
+          const nowMs = Date.now();
+          const inWindow = startMs !== null && endMs !== null
+            && nowMs >= startMs - 15 * 60 * 1000
+            && nowMs <= endMs;
+          const tooEarly = startMs !== null && nowMs < startMs - 15 * 60 * 1000;
+
+          return (
+            <div className="space-y-3">
+              {booking.status === 'CONFIRMED' && !inWindow && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                  {tooEarly
+                    ? 'Check-in opens 15 minutes before the slot starts (IST).'
+                    : 'The check-in window for this reservation has closed.'}
+                </p>
+              )}
+              <div className="flex gap-3">
+                {booking.status === 'CONFIRMED' && inWindow && (
+                  <button
+                    type="button"
+                    onClick={handleCheckIn}
+                    disabled={checkingIn}
+                    className="ss-btn-primary flex-1"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {checkingIn ? 'Checking in...' : 'Check In Now'}
+                  </button>
+                )}
+                <button type="button" onClick={onClose} className="ss-btn-secondary flex-1">
+                  Close
+                </button>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </Modal>
   );

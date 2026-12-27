@@ -2,10 +2,12 @@ package com.slotsync.repository;
 
 import com.slotsync.entity.Booking;
 import com.slotsync.entity.BookingStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -20,11 +22,21 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @EntityGraph(attributePaths = {"resource", "resource.category", "user", "user.department"})
     Optional<Booking> findWithDetailsById(Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"resource", "resource.category", "user", "user.department"})
+    @Query("SELECT b FROM Booking b WHERE b.id = :id")
+    Optional<Booking> findByIdForUpdate(@Param("id") Long id);
+
     @EntityGraph(attributePaths = {"resource", "resource.category", "user"})
     Optional<Booking> findByBookingReferenceIgnoreCase(String bookingReference);
 
     @EntityGraph(attributePaths = {"resource", "resource.category", "user"})
     Optional<Booking> findByQrToken(String qrToken);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"resource", "resource.category", "user"})
+    @Query("SELECT b FROM Booking b WHERE b.qrToken = :qrToken")
+    Optional<Booking> findByQrTokenForUpdate(@Param("qrToken") String qrToken);
 
     @Query("""
         SELECT b FROM Booking b
