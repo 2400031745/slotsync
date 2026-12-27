@@ -1,19 +1,38 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Filter, Search, SlidersHorizontal } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Columns3, Filter, Search, SlidersHorizontal, X } from 'lucide-react';
 import { slotSyncApi } from '../../services/endpoints';
+import { resolveAssetUrl } from '../../services/api';
 import { ResourceCard } from '../../components/resources/ResourceCard';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
+import { Modal } from '../../components/common/Modal';
+import { StatusBadge } from '../../components/common/StatusBadge';
 import { GlassPublicHeader, AmbientCanvas } from '../../components/common/GlassShell';
 import { useAuth, getHomePathForRole } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 
 export function ResourceExplorerPage({ standalone = false, detailPrefix = '/resources' }) {
   const { isAuthenticated, user } = useAuth();
+  const toast = useToast();
   const [resources, setResources] = useState([]);
   const [categories, setCategories] = useState([]);
   const [buildings, setBuildings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [meta, setMeta] = useState({ page: 0, totalPages: 0, totalElements: 0 });
+  const [compareItems, setCompareItems] = useState([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+
+  const toggleCompare = (resource) => {
+    setCompareItems((prev) => {
+      const exists = prev.some((r) => r.id === resource.id);
+      if (exists) return prev.filter((r) => r.id !== resource.id);
+      if (prev.length >= 3) {
+        toast.info('Compare supports up to 3 spaces side by side.');
+        return prev;
+      }
+      return [...prev, resource];
+    });
+  };
 
   const [filters, setFilters] = useState({
     search: '',
@@ -184,11 +203,105 @@ export function ResourceExplorerPage({ standalone = false, detailPrefix = '/reso
         />
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {resources.map((r) => (
-            <ResourceCard key={r.id} resource={r} detailPrefix={detailPrefix} />
-          ))}
+          {resources.map((r) => {
+            const selected = compareItems.some((c) => c.id === r.id);
+            return (
+              <div key={r.id} className="relative">
+                <ResourceCard resource={r} detailPrefix={detailPrefix} />
+                <button
+                  type="button"
+                  onClick={() => toggleCompare(r)}
+                  aria-pressed={selected}
+                  className={`absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-extrabold backdrop-blur-md transition-all ${
+                    selected
+                      ? 'border-radium bg-radium text-cobalt-deep shadow-sm'
+                      : 'border-white/70 bg-white/85 text-cobalt-deep hover:bg-cobalt hover:text-white'
+                  }`}
+                >
+                  {selected ? <Check className="h-3 w-3" /> : <Columns3 className="h-3 w-3" />}
+                  {selected ? 'Selected' : 'Compare'}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
+
+      {/* Floating Comparison Dock */}
+      {compareItems.length > 0 && (
+        <div className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-cobalt/20 bg-white/90 px-4 py-2.5 shadow-glass backdrop-blur-xl">
+          <span className="text-xs font-extrabold text-cobalt-deep">
+            {compareItems.length}/3 selected to compare
+          </span>
+          <button type="button" onClick={() => setCompareOpen(true)} className="ss-btn-primary px-3 py-1.5 text-xs">
+            <Columns3 className="h-3.5 w-3.5" /> Compare Now
+          </button>
+          <button type="button" onClick={() => setCompareItems([])} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Clear comparison">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <Modal
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        title="Compare Campus Resources"
+        subtitle="Side-by-side capacity, booking rules, building, and facilities."
+        maxWidth="max-w-4xl"
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[600px] text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200">
+                <th className="p-3 font-bold text-slate-500">Attribute</th>
+                {compareItems.map((r) => (
+                  <th key={r.id} className="p-3">
+                    <img src={resolveAssetUrl(r.imageUrl)} alt={r.name} className="mb-2 h-20 w-full rounded-xl object-cover" />
+                    <p className="text-sm font-extrabold text-cobalt-ink">{r.name}</p>
+                    <p className="font-mono text-[10px] text-cobalt">{r.code}</p>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              <tr>
+                <td className="p-3 font-bold text-slate-500">Building / Room</td>
+                {compareItems.map((r) => <td key={r.id} className="p-3">{r.building}{r.floor ? ` · ${r.floor}` : ''}{r.roomNumber ? ` · ${r.roomNumber}` : ''}</td>)}
+              </tr>
+              <tr>
+                <td className="p-3 font-bold text-slate-500">Capacity</td>
+                {compareItems.map((r) => <td key={r.id} className="p-3 font-bold text-cobalt-deep">{r.capacity}</td>)}
+              </tr>
+              <tr>
+                <td className="p-3 font-bold text-slate-500">Booking Mode</td>
+                {compareItems.map((r) => <td key={r.id} className="p-3"><StatusBadge value={r.bookingMode} /></td>)}
+              </tr>
+              <tr>
+                <td className="p-3 font-bold text-slate-500">Duration / Grid</td>
+                {compareItems.map((r) => <td key={r.id} className="p-3">{r.minBookingMinutes}–{r.maxBookingMinutes}m (step {r.slotIncrementMinutes}m)</td>)}
+              </tr>
+              <tr>
+                <td className="p-3 font-bold text-slate-500">Approval Required</td>
+                {compareItems.map((r) => <td key={r.id} className="p-3 font-semibold">{r.requiresApproval ? 'Yes (Admin)' : 'Instant Confirm'}</td>)}
+              </tr>
+              <tr>
+                <td className="p-3 font-bold text-slate-500">Facilities</td>
+                {compareItems.map((r) => <td key={r.id} className="p-3 text-slate-600">{(r.facilities || []).join(', ') || '—'}</td>)}
+              </tr>
+              <tr>
+                <td className="p-3 font-bold text-slate-500">Action</td>
+                {compareItems.map((r) => (
+                  <td key={r.id} className="p-3">
+                    <Link to={`${detailPrefix}/${r.id}`} onClick={() => setCompareOpen(false)} className="ss-btn-primary px-3 py-1.5 text-xs">
+                      View &amp; Book
+                    </Link>
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Modal>
 
       {/* Pagination */}
       {meta.totalPages > 1 && (

@@ -122,7 +122,7 @@ public class ResourceService {
         if (scheduleOpt.isEmpty() || scheduleOpt.get().isClosed()) {
             return new AvailabilityResponseDto(resource.getId(), resource.getName(), targetDate,
                     resource.getBookingMode(), resource.getCapacity(), true,
-                    null, null, List.of(), List.of());
+                    null, null, List.of(), List.of(), Instant.now());
         }
 
         ResourceSchedule schedule = scheduleOpt.get();
@@ -155,7 +155,7 @@ public class ResourceService {
             LocalDateTime cs = LocalDateTime.of(targetDate, cursor);
             LocalDateTime ce = LocalDateTime.of(targetDate, slotEnd);
 
-            boolean isPast = cs.isBefore(now);
+            boolean isPast = !cs.isAfter(now);
             boolean isBlocked = resource.getStatus() != ResourceStatus.ACTIVE || blockedIntervals.stream()
                     .anyMatch(b -> ConflictDetectionAlgorithm.intervalsOverlap(cs, ce, b.start(), b.end()));
 
@@ -200,7 +200,7 @@ public class ResourceService {
         return new AvailabilityResponseDto(
                 resource.getId(), resource.getName(), targetDate, resource.getBookingMode(),
                 resource.getCapacity(), false, schedule.getOpenTime(), schedule.getCloseTime(),
-                slots, blockedSlots.stream().map(mapper::toBlockedSlotDto).toList()
+                slots, blockedSlots.stream().map(mapper::toBlockedSlotDto).toList(), Instant.now()
         );
     }
 
@@ -209,7 +209,7 @@ public class ResourceService {
         if (resourceRepository.existsByCodeIgnoreCase(req.code().trim())) {
             throw new SlotSyncException(HttpStatus.CONFLICT, "A resource with code '" + req.code() + "' already exists.");
         }
-        validateBookingDurations(req.minBookingMinutes(), req.maxBookingMinutes());
+        validateResourceRules(req);
 
         ResourceCategory category = categoryRepository.findById(req.categoryId())
                 .orElseThrow(() -> new BadRequestException("Category not found."));
@@ -249,9 +249,40 @@ public class ResourceService {
 
     @Transactional
     public ResourceDto updateResource(Long id, UpsertResourceRequest req, User admin, String ipAddress) {
-        Resource resource = resourceRepository.findWithDetailsById(id)
+        // Serialize resource rule/capacity edits with bookings and waitlist offers on the same row lock
+        Resource resource = resourceRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
-        validateBookingDurations(req.minBookingMinutes(), req.maxBookingMinutes());
+        validateResourceRules(req);
+
+        LocalDateTime nowIst = LocalDateTime.now(campusClock);
+        List<Booking> futureBookings = bookingRepository.findFutureByResourceAndStatuses(
+                id, CAPACITY_STATUSES, nowIst);
+        List<WaitingListEntry> futureOffers = waitingListRepository.findFutureActiveOffers(
+                id, Instant.now(), nowIst);
+
+        BookingMode requestedMode = req.bookingMode() != null ? req.bookingMode() : resource.getBookingMode();
+        if (requestedMode != resource.getBookingMode() && (!futureBookings.isEmpty() || !futureOffers.isEmpty())) {
+            throw new SlotSyncException(HttpStatus.CONFLICT,
+                    "Cannot change booking mode while " + futureBookings.size()
+                            + " active booking(s) and " + futureOffers.size() + " active offer(s) exist.");
+        }
+
+        if (req.capacity() < resource.getCapacity() && (!futureBookings.isEmpty() || !futureOffers.isEmpty())) {
+            List<OccupiedInterval> futureOccupied = new ArrayList<>();
+            futureBookings.forEach(b -> futureOccupied.add(new OccupiedInterval(
+                    b.getStartDateTime(), b.getEndDateTime(), b.getSeatsReserved(), "BOOKING", b.getBookingReference())));
+            futureOffers.forEach(w -> futureOccupied.add(new OccupiedInterval(
+                    w.getStartDateTime(), w.getEndDateTime(), w.getSeatsRequested(), "WAITLIST_OFFER", "WL-" + w.getId())));
+
+            long minRequiredSeats = resource.getBookingMode() == BookingMode.EXCLUSIVE
+                    ? 1L
+                    : conflictDetectionAlgorithm.computePeakConcurrentSeatsLong(nowIst, nowIst.plusDays(400), futureOccupied);
+            if (req.capacity() < minRequiredSeats) {
+                throw new SlotSyncException(HttpStatus.CONFLICT,
+                        "Cannot reduce capacity to " + req.capacity()
+                                + " because future reservations/offers require up to " + minRequiredSeats + " seat(s).");
+            }
+        }
 
         String normalizedCode = req.code().trim().toUpperCase();
         if (!resource.getCode().equalsIgnoreCase(normalizedCode)
@@ -273,7 +304,7 @@ public class ResourceService {
         resource.setFloor(req.floor());
         resource.setRoomNumber(req.roomNumber());
         resource.setCapacity(req.capacity());
-        resource.setBookingMode(req.bookingMode() != null ? req.bookingMode() : resource.getBookingMode());
+        resource.setBookingMode(requestedMode);
         resource.setDescription(req.description());
         resource.setFacilities(mapper.writeJsonList(req.facilities()));
         resource.setBookingRules(req.bookingRules());
@@ -304,12 +335,30 @@ public class ResourceService {
 
     @Transactional
     public void deactivateResource(Long id, User admin, String ipAddress) {
-        Resource resource = resourceRepository.findById(id)
+        Resource resource = resourceRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
         resource.setStatus(ResourceStatus.INACTIVE);
         resourceRepository.save(resource);
         auditLogService.record(admin, "RESOURCE_DEACTIVATED", "RESOURCE", String.valueOf(id),
                 "Deactivated resource " + resource.getCode(), ipAddress);
+    }
+
+    @Transactional(readOnly = true)
+    public BlockedSlotPreviewDto previewBlockedSlot(Long resourceId, LocalDateTime start, LocalDateTime end) {
+        if (start == null || end == null || !start.isBefore(end)) {
+            throw new BadRequestException("Blocked slot end time must be after start time.");
+        }
+        resourceRepository.findById(resourceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
+        List<Booking> affectedBookings = bookingRepository.findOverlappingByStatuses(
+                resourceId, CAPACITY_STATUSES, start, end);
+        List<WaitingListEntry> affectedOffers = waitingListRepository.findActiveOffersOverlapping(
+                resourceId, Instant.now(), start, end);
+        List<String> refs = affectedBookings.stream()
+                .map(Booking::getBookingReference)
+                .limit(20)
+                .toList();
+        return new BlockedSlotPreviewDto(affectedBookings.size(), affectedOffers.size(), refs);
     }
 
     @Transactional
@@ -354,6 +403,8 @@ public class ResourceService {
 
     @Transactional
     public void deleteBlockedSlot(Long resourceId, Long blockId, User admin, String ipAddress) {
+        resourceRepository.findByIdForUpdate(resourceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
         BlockedSlot block = blockedSlotRepository.findById(blockId)
                 .filter(b -> b.getResource().getId().equals(resourceId))
                 .orElseThrow(() -> new ResourceNotFoundException("Blocked slot not found."));
@@ -400,7 +451,10 @@ public class ResourceService {
                         .build());
             }
         } else {
-            for (ScheduleRequest sr : requests) {
+                for (ScheduleRequest sr : requests) {
+                if (sr.openTime() == null || sr.closeTime() == null) {
+                    throw new BadRequestException("Open and close times are required for " + sr.dayOfWeek());
+                }
                 if (!sr.closed() && !sr.openTime().isBefore(sr.closeTime())) {
                     throw new BadRequestException("Close time must be after open time for " + sr.dayOfWeek());
                 }
@@ -416,9 +470,21 @@ public class ResourceService {
         scheduleRepository.saveAll(toSave);
     }
 
-    private void validateBookingDurations(int min, int max) {
-        if (min > max) {
+    private void validateResourceRules(UpsertResourceRequest req) {
+        if (req.capacity() < 1) {
+            throw new BadRequestException("Resource capacity must be at least 1.");
+        }
+        if (req.minBookingMinutes() < 1) {
+            throw new BadRequestException("Minimum booking duration must be positive.");
+        }
+        if (req.minBookingMinutes() > req.maxBookingMinutes()) {
             throw new BadRequestException("Minimum booking duration cannot exceed maximum booking duration.");
+        }
+        if (req.slotIncrementMinutes() < 1) {
+            throw new BadRequestException("Slot increment minutes must be positive.");
+        }
+        if (req.maxAdvanceDays() < 0) {
+            throw new BadRequestException("Maximum advance booking days cannot be negative.");
         }
     }
 

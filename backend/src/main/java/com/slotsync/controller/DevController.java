@@ -49,6 +49,7 @@ public class DevController {
     private final WaitingListRepository waitingListRepository;
     private final NotificationRepository notificationRepository;
     private final AuditLogRepository auditLogRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final NotificationService notificationService;
     private final com.slotsync.notification.EmailService emailService;
     private final AuditLogService auditLogService;
@@ -150,6 +151,9 @@ public class DevController {
         Role oldRole = target.getRole();
         target.setRole(req.role());
         target = userRepository.save(target);
+        if (oldRole != req.role()) {
+            refreshTokenRepository.revokeAllForUser(target.getId(), java.time.Instant.now());
+        }
 
         auditLogService.record(dev, "DEV_USER_ROLE_CHANGED", "USER", String.valueOf(target.getId()),
                 target.getEmail() + ": " + oldRole + " -> " + req.role(), RequestUtils.clientIp(httpRequest));

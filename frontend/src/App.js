@@ -33,6 +33,7 @@ import { CampusMapPage } from './pages/shared/CampusMapPage';
 import { ClubsEventsPage } from './pages/shared/ClubsEventsPage';
 import { FeedbackPage } from './pages/shared/FeedbackPage';
 import { AdminFeedbackPage } from './pages/admin/AdminFeedbackPage';
+import { ScannerPage } from './pages/shared/ScannerPage';
 
 function App() {
   return (
@@ -105,6 +106,7 @@ function App() {
                 <Route path="calendar" element={<CalendarPage />} />
                 <Route path="campus-map" element={<CampusMapPage />} />
                 <Route path="clubs-events" element={<ClubsEventsPage />} />
+                <Route path="scanner" element={<ScannerPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
                 <Route path="feedback" element={<FeedbackPage />} />
                 <Route path="profile" element={<ProfilePage />} />
@@ -123,6 +125,7 @@ function App() {
                 <Route path="overview" element={<AdminOverviewPage />} />
                 <Route path="resources" element={<AdminResourcesPage />} />
                 <Route path="bookings" element={<AdminBookingsPage />} />
+                <Route path="scanner" element={<ScannerPage />} />
                 <Route path="users" element={<AdminUsersPage />} />
                 <Route path="waiting-list" element={<AdminWaitlistPage />} />
                 <Route path="feedback" element={<AdminFeedbackPage />} />

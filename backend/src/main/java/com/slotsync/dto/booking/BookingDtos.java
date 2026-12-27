@@ -79,7 +79,8 @@ public final class BookingDtos {
             String cancellationReason,
             Instant cancelledAt,
             Instant approvedAt,
-            Instant createdAt
+            Instant createdAt,
+            String recurrenceGroupId
     ) {}
 
     public record ConflictPayload(
@@ -89,5 +90,67 @@ public final class BookingDtos {
             int availableCapacity,
             boolean waitlistEligible,
             List<AlternativeSlot> alternatives
+    ) {}
+
+    public record RecurringBookingRequest(
+            @NotNull(message = "Resource ID is required.")
+            Long resourceId,
+
+            @NotNull(message = "Start date is required.")
+            LocalDate startDate,
+
+            @NotNull(message = "End date is required.")
+            LocalDate endDate,
+
+            @NotNull(message = "Start time is required.")
+            LocalTime startTime,
+
+            @NotNull(message = "End time is required.")
+            LocalTime endTime,
+
+            @NotBlank(message = "Purpose is required.")
+            @Size(min = 3, max = 500, message = "Purpose must be between 3 and 500 characters.")
+            String purpose,
+
+            @Min(1) @Max(5000)
+            Integer attendeeCount,
+
+            @Min(1) @Max(5000)
+            Integer seatsRequested
+    ) {}
+
+    public record RecurringOccurrencePreview(
+            LocalDate date,
+            boolean available,
+            String conflictType,
+            String message
+    ) {}
+
+    public record RecurringPreviewResponse(
+            int totalOccurrences,
+            boolean allAvailable,
+            List<RecurringOccurrencePreview> occurrences
+    ) {}
+
+    public record ScannerRequest(
+            @NotBlank(message = "QR token or booking reference is required.")
+            @Size(max = 500)
+            String code
+    ) {}
+
+    public record ScannerResultDto(
+            String outcome, // VALID, CHECKED_IN, TOO_EARLY, EXPIRED, ALREADY_CHECKED_IN, CANCELLED, PENDING_APPROVAL, NOT_FOUND
+            String message,
+            String bookingReference,
+            String resourceName,
+            String resourceCode,
+            String building,
+            LocalDate bookingDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            int seatsReserved,
+            String attendeeName,
+            BookingStatus status,
+            Instant checkedInAt
     ) {}
 }

@@ -4,6 +4,8 @@ import com.slotsync.dto.booking.BookingDtos.BookingDto;
 import com.slotsync.dto.booking.BookingDtos.CancelBookingRequest;
 import com.slotsync.dto.booking.BookingDtos.CheckInRequest;
 import com.slotsync.dto.booking.BookingDtos.CreateBookingRequest;
+import com.slotsync.dto.booking.BookingDtos.RecurringBookingRequest;
+import com.slotsync.dto.booking.BookingDtos.RecurringPreviewResponse;
 import com.slotsync.dto.common.ApiResponse;
 import com.slotsync.dto.common.PageResponse;
 import com.slotsync.entity.User;
@@ -17,8 +19,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/bookings")
@@ -32,15 +37,37 @@ public class BookingController {
     @PostMapping
     public ResponseEntity<ApiResponse<BookingDto>> createBooking(
             @AuthenticationPrincipal UserPrincipal principal,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateBookingRequest request,
             HttpServletRequest httpRequest
     ) {
         User user = loadUser(principal.getId());
-        BookingDto created = bookingService.createBooking(request, user, RequestUtils.clientIp(httpRequest));
+        BookingDto created = bookingService.createBooking(request, user, RequestUtils.clientIp(httpRequest), idempotencyKey);
         String message = created.status().name().equals("PENDING_APPROVAL")
                 ? "Booking request submitted and pending admin approval."
                 : "Booking confirmed! Your QR check-in pass is ready.";
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(message, created));
+    }
+
+    @PostMapping("/recurring/preview")
+    @PreAuthorize("hasAnyRole('FACULTY', 'ADMIN', 'DEV')")
+    public ApiResponse<RecurringPreviewResponse> previewRecurring(
+            @Valid @RequestBody RecurringBookingRequest request
+    ) {
+        return ApiResponse.ok(bookingService.previewRecurringBooking(request));
+    }
+
+    @PostMapping("/recurring")
+    @PreAuthorize("hasAnyRole('FACULTY', 'ADMIN', 'DEV')")
+    public ResponseEntity<ApiResponse<List<BookingDto>>> createRecurring(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody RecurringBookingRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        User user = loadUser(principal.getId());
+        List<BookingDto> created = bookingService.createRecurringBooking(request, user, RequestUtils.clientIp(httpRequest));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok("Created " + created.size() + " weekly recurring reservations.", created));
     }
 
     @GetMapping("/my")

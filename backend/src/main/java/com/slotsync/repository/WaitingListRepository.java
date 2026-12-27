@@ -66,6 +66,19 @@ public interface WaitingListRepository extends JpaRepository<WaitingListEntry, L
 
     @Query("""
         SELECT w FROM WaitingListEntry w
+        WHERE w.resource.id = :resourceId
+          AND w.status = 'OFFERED'
+          AND w.offerExpiresAt > :now
+          AND w.endDateTime > :after
+    """)
+    List<WaitingListEntry> findFutureActiveOffers(
+            @Param("resourceId") Long resourceId,
+            @Param("now") Instant now,
+            @Param("after") LocalDateTime after
+    );
+
+    @Query("""
+        SELECT w FROM WaitingListEntry w
         JOIN FETCH w.resource r
         JOIN FETCH w.user u
         WHERE w.status = 'OFFERED'

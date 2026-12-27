@@ -1,5 +1,7 @@
 package com.slotsync.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.slotsync.algorithm.AlternativeSlotRecommendationAlgorithm;
 import com.slotsync.algorithm.AlternativeSlotRecommendationAlgorithm.AlternativeSlot;
 import com.slotsync.algorithm.ConflictDetectionAlgorithm;
@@ -54,19 +56,59 @@ public class BookingService {
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
     private final SiteSettingsService siteSettingsService;
+    private final IdempotencyService idempotencyService;
+    private final ObjectMapper objectMapper;
     private final Clock campusClock;
     private final SlotSyncMapper mapper;
+
+    private static final int MAX_RECURRING_OCCURRENCES = 12;
 
     /**
      * Transactional booking creation serialized per-resource via PESSIMISTIC_WRITE lock
      * (`SELECT ... FOR UPDATE`) to eliminate double-booking race conditions.
+     * Supports durable Idempotency-Key retries.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingDto createBooking(CreateBookingRequest req, User user, String ipAddress) {
+        return createBooking(req, user, ipAddress, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BookingDto createBooking(CreateBookingRequest req, User user, String ipAddress, String rawIdempotencyKey) {
+        if (!user.isActive()) {
+            throw new SlotSyncException(HttpStatus.FORBIDDEN, "Your account has been deactivated.");
+        }
+        String idempotencyKey = idempotencyService.normalizeKey(rawIdempotencyKey);
+        String reqHash = null;
+        if (idempotencyKey != null) {
+            Map<String, Object> fingerprint = new LinkedHashMap<>();
+            fingerprint.put("resourceId", req.resourceId());
+            fingerprint.put("bookingDate", req.bookingDate().toString());
+            fingerprint.put("startTime", req.startTime().toString());
+            fingerprint.put("endTime", req.endTime().toString());
+            fingerprint.put("purpose", req.purpose().trim());
+            fingerprint.put("attendeeCount", req.attendeeCount());
+            fingerprint.put("seatsRequested", req.seatsRequested());
+            reqHash = idempotencyService.hashPayload(fingerprint);
+
+            var cached = idempotencyService.lookup(idempotencyKey, user.getId(), "BOOKING_CREATE", reqHash);
+            if (cached.isPresent()) {
+                return idempotencyService.deserialize(cached.get().responseJson(), BookingDto.class);
+            }
+        }
+
         // Acquire row-level lock on the target Resource FIRST so subsequent reads
         // (under READ_COMMITTED) always observe the latest committed bookings.
         Resource resource = resourceRepository.findByIdForUpdate(req.resourceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
+
+        // Re-check idempotency after acquiring the resource lock so simultaneous retries collapse cleanly
+        if (idempotencyKey != null) {
+            var cached = idempotencyService.lookup(idempotencyKey, user.getId(), "BOOKING_CREATE", reqHash);
+            if (cached.isPresent()) {
+                return idempotencyService.deserialize(cached.get().responseJson(), BookingDto.class);
+            }
+        }
 
         if (siteSettingsService.isBooleanEnabled("maintenance_mode", false) && user.getRole() != Role.DEV) {
             String msg = siteSettingsService.getStringSetting("maintenance_message",
@@ -138,6 +180,21 @@ public class BookingService {
             throw new BookingConflictException(conflict.message(), payload);
         }
 
+        // Prevent the same user from holding overlapping duplicate bookings on the same resource
+        if (bookingRepository.existsUserOverlapOnResource(
+                user.getId(), resource.getId(), CAPACITY_STATUSES, start, end)) {
+            ConflictPayload payload = new ConflictPayload(
+                    ConflictType.BOOKING_OVERLAP.name(),
+                    "You already have an active reservation for this resource during the selected time window.",
+                    seatsRequested,
+                    conflict.availableCapacity(),
+                    false,
+                    alternativeSlotAlgorithm.recommend(
+                            start, end, seatsRequested, rules, scheduleMap, occupied, blockedIntervals, now)
+            );
+            throw new BookingConflictException(payload.explanation(), payload);
+        }
+
         BookingStatus status = resource.isRequiresApproval()
                 ? BookingStatus.PENDING_APPROVAL
                 : BookingStatus.CONFIRMED;
@@ -177,7 +234,115 @@ public class BookingService {
         auditLogService.record(user, "BOOKING_CREATED", "BOOKING", String.valueOf(booking.getId()),
                 booking.getBookingReference() + " on " + resource.getCode() + " (" + status + ")", ipAddress);
 
-        return mapper.toBookingDto(booking);
+        BookingDto dto = mapper.toBookingDto(booking);
+        if (idempotencyKey != null) {
+            idempotencyService.store(idempotencyKey, user.getId(), "BOOKING_CREATE", reqHash, 201, dto);
+        }
+        return dto;
+    }
+
+    /**
+     * Previews weekly recurring bookings for Faculty/Admin/DEV without mutating DB state.
+     */
+    @Transactional(readOnly = true)
+    public RecurringPreviewResponse previewRecurringBooking(RecurringBookingRequest req) {
+        Resource resource = resourceRepository.findWithDetailsById(req.resourceId())
+                .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
+        List<LocalDate> dates = expandWeeklyDates(req.startDate(), req.endDate());
+        int seats = resource.getBookingMode() == BookingMode.EXCLUSIVE
+                ? resource.getCapacity()
+                : (req.seatsRequested() != null ? req.seatsRequested() : 1);
+        List<RecurringOccurrencePreview> previews = evaluateRecurringDates(resource, dates, req, seats);
+        boolean allOk = previews.stream().allMatch(RecurringOccurrencePreview::available);
+        return new RecurringPreviewResponse(previews.size(), allOk, previews);
+    }
+
+    /**
+     * All-or-nothing weekly recurring booking series serialized on the parent Resource row lock.
+     * Rolls back cleanly with a conflict report if any single occurrence conflicts.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public List<BookingDto> createRecurringBooking(RecurringBookingRequest req, User user, String ipAddress) {
+        if (!user.isActive()) {
+            throw new SlotSyncException(HttpStatus.FORBIDDEN, "Your account has been deactivated.");
+        }
+        if (siteSettingsService.isBooleanEnabled("maintenance_mode", false) && user.getRole() != Role.DEV) {
+            String msg = siteSettingsService.getStringSetting("maintenance_message",
+                    "SlotSync is undergoing scheduled maintenance. Please try again later.");
+            throw new SlotSyncException(HttpStatus.SERVICE_UNAVAILABLE, msg);
+        }
+
+        List<LocalDate> dates = expandWeeklyDates(req.startDate(), req.endDate());
+        Resource resource = resourceRepository.findByIdForUpdate(req.resourceId())
+                .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
+
+        int seats = resource.getBookingMode() == BookingMode.EXCLUSIVE
+                ? resource.getCapacity()
+                : (req.seatsRequested() != null ? req.seatsRequested() : 1);
+        int attendees = req.attendeeCount() != null ? req.attendeeCount() : seats;
+        if (attendees > resource.getCapacity()) {
+            throw new BadRequestException("Attendee count cannot exceed resource capacity of " + resource.getCapacity() + ".");
+        }
+
+        List<RecurringOccurrencePreview> previews = evaluateRecurringDates(resource, dates, req, seats);
+        for (RecurringOccurrencePreview preview : previews) {
+            if (preview.available()) {
+                LocalDateTime s = LocalDateTime.of(preview.date(), req.startTime());
+                LocalDateTime e = LocalDateTime.of(preview.date(), req.endTime());
+                if (bookingRepository.existsUserOverlapOnResource(user.getId(), resource.getId(), CAPACITY_STATUSES, s, e)) {
+                    throw new BookingConflictException(
+                            "Recurring series conflict on " + preview.date() + ": you already have an active reservation during this time.",
+                            new RecurringPreviewResponse(previews.size(), false, previews)
+                    );
+                }
+            }
+        }
+        boolean anyConflict = previews.stream().anyMatch(p -> !p.available());
+        if (anyConflict) {
+            RecurringOccurrencePreview first = previews.stream().filter(p -> !p.available()).findFirst().orElseThrow();
+            throw new BookingConflictException(
+                    "Recurring series aborted (all-or-nothing): conflict on " + first.date() + " — " + first.message(),
+                    new RecurringPreviewResponse(previews.size(), false, previews)
+            );
+        }
+
+        String groupId = "REC-" + UUID.randomUUID().toString().substring(0, 10).toUpperCase();
+        BookingStatus status = resource.isRequiresApproval() ? BookingStatus.PENDING_APPROVAL : BookingStatus.CONFIRMED;
+        List<BookingDto> created = new ArrayList<>();
+        for (LocalDate d : dates) {
+            Booking b = Booking.builder()
+                    .bookingReference(generateReference())
+                    .resource(resource)
+                    .user(user)
+                    .bookingDate(d)
+                    .startTime(req.startTime())
+                    .endTime(req.endTime())
+                    .startDateTime(LocalDateTime.of(d, req.startTime()))
+                    .endDateTime(LocalDateTime.of(d, req.endTime()))
+                    .purpose(req.purpose().trim())
+                    .attendeeCount(attendees)
+                    .seatsReserved(seats)
+                    .status(status)
+                    .qrToken(UUID.randomUUID().toString())
+                    .recurrenceGroupId(groupId)
+                    .build();
+            b = bookingRepository.save(b);
+            created.add(mapper.toBookingDto(b));
+        }
+
+        notificationService.sendIdempotent(
+                user,
+                status == BookingStatus.CONFIRMED ? NotificationType.BOOKING_CONFIRMED : NotificationType.BOOKING_PENDING,
+                "Recurring Series Created: " + resource.getName(),
+                created.size() + " weekly reservations (" + req.startDate() + " to " + req.endDate()
+                        + ", " + req.startTime() + "-" + req.endTime() + ") created under series " + groupId + ".",
+                "BOOKING",
+                created.get(0).id(),
+                "REC_CREATE:" + groupId
+        );
+        auditLogService.record(user, "RECURRING_BOOKING_CREATED", "BOOKING", groupId,
+                created.size() + " occurrences on " + resource.getCode() + " (" + status + ")", ipAddress);
+        return created;
     }
 
     @Transactional(readOnly = true)
@@ -256,6 +421,11 @@ public class BookingService {
 
     @Transactional
     public BookingDto approveBooking(Long bookingId, User admin, String ipAddress) {
+        Booking preview = bookingRepository.findWithDetailsById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
+        // Lock parent Resource FIRST to match global lock ordering across all booking mutations
+        resourceRepository.findByIdForUpdate(preview.getResource().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
         Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
         if (booking.getStatus() != BookingStatus.PENDING_APPROVAL) {
@@ -329,7 +499,7 @@ public class BookingService {
             throw new SlotSyncException(HttpStatus.FORBIDDEN, "You cannot check in for another user's booking.");
         }
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
-            throw new BadRequestException("Only confirmed bookings can be checked in.");
+            throw new BadRequestException("Only confirmed bookings can be checked in (current status: " + booking.getStatus() + ").");
         }
 
         // Enforce check-in window strictly in campus time (IST): [start - 15 min, end]
@@ -354,6 +524,183 @@ public class BookingService {
         auditLogService.record(actor, "BOOKING_CHECKED_IN", "BOOKING", String.valueOf(booking.getId()),
                 "QR check-in completed for " + booking.getBookingReference(), ipAddress);
         return mapper.toBookingDto(booking);
+    }
+
+    /**
+     * Authorized QR Scanner verify/check-in for Faculty/Admin/DEV desk operators.
+     * Never logs raw QR tokens and returns minimal non-PII verification metadata.
+     */
+    @Transactional(readOnly = true)
+    public ScannerResultDto verifyForScanner(String rawCode) {
+        Optional<Booking> opt = findBookingByScannerCode(rawCode);
+        if (opt.isEmpty()) {
+            return notFoundScannerResult("No booking matches the scanned QR pass or reference.");
+        }
+        Booking b = opt.get();
+        return buildScannerResult(b, false);
+    }
+
+    @Transactional
+    public ScannerResultDto checkInForScanner(String rawCode, User operator, String ipAddress) {
+        Optional<Booking> previewOpt = findBookingByScannerCode(rawCode);
+        if (previewOpt.isEmpty()) {
+            auditLogService.record(operator, "SCANNER_CHECKIN_MISS", "BOOKING", null,
+                    "Scanner lookup failed (token omitted)", ipAddress);
+            return notFoundScannerResult("No booking matches the scanned QR pass or reference.");
+        }
+        Booking preview = previewOpt.get();
+        resourceRepository.findByIdForUpdate(preview.getResource().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
+        Booking b = bookingRepository.findByIdForUpdate(preview.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found."));
+
+        ScannerResultDto eval = buildScannerResult(b, false);
+        if (!"VALID".equals(eval.outcome())) {
+            auditLogService.record(operator, "SCANNER_CHECKIN_REJECTED", "BOOKING", String.valueOf(b.getId()),
+                    "Ref " + b.getBookingReference() + " outcome=" + eval.outcome(), ipAddress);
+            return eval;
+        }
+
+        b.setStatus(BookingStatus.CHECKED_IN);
+        b.setCheckedInAt(Instant.now());
+        b = bookingRepository.save(b);
+
+        auditLogService.record(operator, "SCANNER_CHECKED_IN", "BOOKING", String.valueOf(b.getId()),
+                "Desk check-in for " + b.getBookingReference(), ipAddress);
+        return buildScannerResult(b, true);
+    }
+
+    private Optional<Booking> findBookingByScannerCode(String rawCode) {
+        if (rawCode == null || rawCode.isBlank()) {
+            return Optional.empty();
+        }
+        String trimmed = rawCode.trim();
+        String tokenCandidate = trimmed;
+        String refCandidate = trimmed;
+        if (trimmed.startsWith("{")) {
+            try {
+                JsonNode node = objectMapper.readTree(trimmed);
+                if (node.hasNonNull("token")) tokenCandidate = node.get("token").asText().trim();
+                if (node.hasNonNull("ref")) refCandidate = node.get("ref").asText().trim();
+            } catch (Exception ignored) {
+                // fall back to raw lookup
+            }
+        }
+        Optional<Booking> byToken = bookingRepository.findByQrToken(tokenCandidate);
+        if (byToken.isPresent()) {
+            return byToken;
+        }
+        return bookingRepository.findByBookingReferenceIgnoreCase(refCandidate);
+    }
+
+    private ScannerResultDto buildScannerResult(Booking b, boolean justCheckedIn) {
+        String outcome;
+        String message;
+        LocalDateTime now = LocalDateTime.now(campusClock);
+        LocalDateTime earliest = b.getStartDateTime().minusMinutes(15);
+        LocalDateTime latest = b.getEndDateTime();
+
+        if (justCheckedIn) {
+            outcome = "CHECKED_IN";
+            message = "Check-in confirmed successfully.";
+        } else if (b.getStatus() == BookingStatus.CHECKED_IN) {
+            outcome = "ALREADY_CHECKED_IN";
+            message = "This reservation has already been checked in.";
+        } else if (b.getStatus() == BookingStatus.CANCELLED || b.getStatus() == BookingStatus.REJECTED) {
+            outcome = "CANCELLED";
+            message = "This reservation was " + b.getStatus().name().toLowerCase() + " and cannot be checked in.";
+        } else if (b.getStatus() == BookingStatus.PENDING_APPROVAL) {
+            outcome = "PENDING_APPROVAL";
+            message = "This reservation is still waiting for admin approval.";
+        } else if (b.getStatus() == BookingStatus.COMPLETED || b.getStatus() == BookingStatus.NO_SHOW) {
+            outcome = "EXPIRED";
+            message = "This reservation is already closed (" + b.getStatus().name() + ").";
+        } else if (now.isBefore(earliest)) {
+            outcome = "TOO_EARLY";
+            message = "Too early. Check-in opens at " + earliest.toLocalDate() + " " + earliest.toLocalTime() + " IST.";
+        } else if (now.isAfter(latest)) {
+            outcome = "EXPIRED";
+            message = "Check-in window closed at " + latest.toLocalDate() + " " + latest.toLocalTime() + " IST.";
+        } else {
+            outcome = "VALID";
+            message = "Pass is valid and ready for check-in.";
+        }
+
+        return new ScannerResultDto(
+                outcome,
+                message,
+                b.getBookingReference(),
+                b.getResource().getName(),
+                b.getResource().getCode(),
+                b.getResource().getBuilding(),
+                b.getBookingDate(),
+                b.getStartTime(),
+                b.getEndTime(),
+                b.getSeatsReserved(),
+                b.getUser().getFullName(),
+                b.getStatus(),
+                b.getCheckedInAt()
+        );
+    }
+
+    private ScannerResultDto notFoundScannerResult(String message) {
+        return new ScannerResultDto("NOT_FOUND", message, null, null, null, null,
+                null, null, null, 0, null, null, null);
+    }
+
+    private List<LocalDate> expandWeeklyDates(LocalDate startDate, LocalDate endDate) {
+        if (startDate == null || endDate == null || endDate.isBefore(startDate)) {
+            throw new BadRequestException("End date must be on or after start date.");
+        }
+        List<LocalDate> dates = new ArrayList<>();
+        LocalDate cursor = startDate;
+        while (!cursor.isAfter(endDate)) {
+            dates.add(cursor);
+            if (dates.size() > MAX_RECURRING_OCCURRENCES) {
+                throw new BadRequestException("Recurring bookings support at most "
+                        + MAX_RECURRING_OCCURRENCES + " weekly occurrences per series.");
+            }
+            cursor = cursor.plusWeeks(1);
+        }
+        return dates;
+    }
+
+    private List<RecurringOccurrencePreview> evaluateRecurringDates(
+            Resource resource, List<LocalDate> dates, RecurringBookingRequest req, int seats) {
+        List<ResourceSchedule> schedules = scheduleRepository.findByResourceIdOrderByDayOfWeekAsc(resource.getId());
+        Map<DayOfWeek, OperatingWindow> scheduleMap = resourceService.toOperatingWindowMap(schedules);
+        LocalDateTime now = LocalDateTime.now(campusClock);
+        ResourceRules rules = new ResourceRules(
+                resource.getStatus(), resource.getBookingMode(), resource.getCapacity(),
+                resource.getMinBookingMinutes(), resource.getMaxBookingMinutes(),
+                resource.getSlotIncrementMinutes(), resource.getMaxAdvanceDays()
+        );
+        LocalDateTime scanStart = dates.get(0).atStartOfDay();
+        LocalDateTime scanEnd = dates.get(dates.size() - 1).plusDays(1).atStartOfDay();
+        List<Booking> bookings = bookingRepository.findOverlappingByStatuses(
+                resource.getId(), CAPACITY_STATUSES, scanStart, scanEnd);
+        List<WaitingListEntry> activeOffers = waitingListRepository.findActiveOffersOverlapping(
+                resource.getId(), Instant.now(), scanStart, scanEnd);
+        List<BlockedSlot> blocks = blockedSlotRepository.findOverlapping(resource.getId(), scanStart, scanEnd);
+
+        List<OccupiedInterval> occupied = new ArrayList<>();
+        bookings.forEach(b -> occupied.add(new OccupiedInterval(
+                b.getStartDateTime(), b.getEndDateTime(), b.getSeatsReserved(), "BOOKING", b.getBookingReference())));
+        activeOffers.forEach(w -> occupied.add(new OccupiedInterval(
+                w.getStartDateTime(), w.getEndDateTime(), w.getSeatsRequested(), "WAITLIST_OFFER", "WL-" + w.getId())));
+        List<OccupiedInterval> blockedIntervals = blocks.stream()
+                .map(b -> new OccupiedInterval(b.getStartDateTime(), b.getEndDateTime(), resource.getCapacity(), "BLOCKED", b.getReason()))
+                .toList();
+
+        List<RecurringOccurrencePreview> out = new ArrayList<>();
+        for (LocalDate d : dates) {
+            LocalDateTime s = LocalDateTime.of(d, req.startTime());
+            LocalDateTime e = LocalDateTime.of(d, req.endTime());
+            ConflictResult cr = conflictDetectionAlgorithm.evaluate(
+                    s, e, seats, rules, scheduleMap.get(d.getDayOfWeek()), occupied, blockedIntervals, now);
+            out.add(new RecurringOccurrencePreview(d, !cr.hasConflict(), cr.conflictType().name(), cr.message()));
+        }
+        return out;
     }
 
     @Transactional(readOnly = true)

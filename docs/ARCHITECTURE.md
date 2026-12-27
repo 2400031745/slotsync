@@ -43,11 +43,13 @@ flowchart LR
 
 Booking race conditions are eliminated using **pessimistic row-level locking on the parent `resources` row**:
 
-1. Every booking creation, waiting-list offer acceptance, booking cancellation + waitlist promotion, and maintenance block creation opens a database transaction (`READ_COMMITTED`).
+1. Every booking creation, recurring series creation, waiting-list offer acceptance, booking cancellation + waitlist promotion, approval/rejection, resource update/deactivation, and maintenance block creation/deletion opens a database transaction (`READ_COMMITTED`).
 2. The service executes `resourceRepository.findByIdForUpdate(resourceId)` (`SELECT ... FOR UPDATE`).
 3. Concurrent requests targeting the **same** resource serialize safely; requests targeting **different** resources execute in parallel without contention.
-4. Overlap validation (`newStart < existingEnd AND newEnd > existingStart`) and capacity aggregation (`SUM(seats_reserved) + requested <= capacity`) execute inside the lock scope.
-5. Waiting-list duplicate active entries are further protected by a database-level `UNIQUE` constraint on the nullable `active_key` column (populated while `WAITING`/`OFFERED`, cleared when terminal).
+4. Overlap validation (`newStart < existingEnd AND newEnd > existingStart`), same-user overlap check, and overflow-safe `long` sweep-line capacity checks execute inside the lock scope.
+5. `Idempotency-Key` responses (`idempotency_keys`) commit atomically inside the same transaction so duplicate retries collapse cleanly.
+6. Scheduled background jobs (`WAITLIST_EXPIRY`, `BOOKING_REMINDERS`, `BOOKING_LIFECYCLE`, `IDEMPOTENCY_CLEANUP`) claim DB leases in `scheduler_locks` so multiple Railway replicas never duplicate offers or reminders.
+7. Waiting-list duplicate active entries are further protected by a database-level `UNIQUE` constraint on the nullable `active_key` column (populated while `WAITING`/`OFFERED`, cleared when terminal).
 
 ## 4. Security Architecture
 

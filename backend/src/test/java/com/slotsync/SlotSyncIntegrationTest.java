@@ -348,8 +348,23 @@ class SlotSyncIntegrationTest {
         CountDownLatch sStart = new CountDownLatch(1);
         List<Future<?>> sFutures = new ArrayList<>();
 
+        List<User> sharedContenders = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
-            final User actor = (i % 2 == 0) ? student1 : student2;
+            int idx = i;
+            sharedContenders.add(userRepository.save(User.builder()
+                    .fullName("Pool Contender " + idx)
+                    .email("pool-contender-" + idx + "-" + System.nanoTime() + "@test.edu")
+                    .universityId("PC-" + idx + "-" + System.nanoTime())
+                    .passwordHash(passwordEncoder.encode("StrongPassword@123"))
+                    .role(Role.STUDENT)
+                    .department(student1.getDepartment())
+                    .active(true)
+                    .emailVerified(true)
+                    .build()));
+        }
+
+        for (int i = 0; i < 8; i++) {
+            final User actor = sharedContenders.get(i);
             sFutures.add(sharedPool.submit(() -> {
                 sReady.countDown();
                 try {

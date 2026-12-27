@@ -110,6 +110,50 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     @Query("""
         SELECT b FROM Booking b
+        JOIN FETCH b.resource r
+        JOIN FETCH b.user u
+        WHERE b.status IN :statuses
+          AND b.startDateTime >= :windowStart
+          AND b.startDateTime <= :windowEnd
+          AND b.reminder24hSentAt IS NULL
+    """)
+    List<Booking> findPending24hReminders(
+            @Param("statuses") Collection<BookingStatus> statuses,
+            @Param("windowStart") LocalDateTime windowStart,
+            @Param("windowEnd") LocalDateTime windowEnd
+    );
+
+    @Query("""
+        SELECT COUNT(b) > 0 FROM Booking b
+        WHERE b.user.id = :userId
+          AND b.resource.id = :resourceId
+          AND b.status IN :statuses
+          AND b.startDateTime < :windowEnd
+          AND b.endDateTime > :windowStart
+    """)
+    boolean existsUserOverlapOnResource(
+            @Param("userId") Long userId,
+            @Param("resourceId") Long resourceId,
+            @Param("statuses") Collection<BookingStatus> statuses,
+            @Param("windowStart") LocalDateTime windowStart,
+            @Param("windowEnd") LocalDateTime windowEnd
+    );
+
+    @Query("""
+        SELECT b FROM Booking b
+        WHERE b.resource.id = :resourceId
+          AND b.status IN :statuses
+          AND b.endDateTime > :after
+        ORDER BY b.startDateTime ASC
+    """)
+    List<Booking> findFutureByResourceAndStatuses(
+            @Param("resourceId") Long resourceId,
+            @Param("statuses") Collection<BookingStatus> statuses,
+            @Param("after") LocalDateTime after
+    );
+
+    @Query("""
+        SELECT b FROM Booking b
         WHERE b.status = :status
           AND b.endDateTime < :cutoff
     """)

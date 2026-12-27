@@ -6,6 +6,7 @@ import com.slotsync.entity.ResourceStatus;
 import jakarta.validation.constraints.*;
 
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -84,7 +85,14 @@ public final class ResourceDtos {
             LocalTime openTime,
             LocalTime closeTime,
             List<AvailabilitySlotDto> slots,
-            List<BlockedSlotDto> blockedSlots
+            List<BlockedSlotDto> blockedSlots,
+            Instant checkedAt
+    ) {}
+
+    public record BlockedSlotPreviewDto(
+            int affectedBookingCount,
+            int affectedOfferCount,
+            List<String> affectedReferences
     ) {}
 
     public record UpsertResourceRequest(

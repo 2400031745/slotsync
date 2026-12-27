@@ -37,17 +37,27 @@ export const slotSyncApi = {
   getMyDashboard: () => api.get('/dashboard/me'),
 
   // Bookings
-  createBooking: (payload) => api.post('/bookings', payload),
+  createBooking: (payload, idempotencyKey) => api.post('/bookings', payload, idempotencyKey ? {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  } : undefined),
+  previewRecurringBooking: (payload) => api.post('/bookings/recurring/preview', payload),
+  createRecurringBooking: (payload) => api.post('/bookings/recurring', payload),
   getMyBookings: (params) => api.get('/bookings/my', { params }),
   getBooking: (id) => api.get(`/bookings/${id}`),
   cancelBooking: (id, reason) => api.patch(`/bookings/${id}/cancel`, { reason }),
   checkInBooking: (qrToken) => api.post('/bookings/check-in', { qrToken }),
 
+  // Authorized QR Scanner (Faculty / Admin / DEV)
+  scannerVerify: (code) => api.post('/scanner/verify', { code }),
+  scannerCheckIn: (code) => api.post('/scanner/check-in', { code }),
+
   // Waiting List
   joinWaitlist: (payload) => api.post('/waiting-list', payload),
   getMyWaitlist: () => api.get('/waiting-list/my'),
   cancelWaitlist: (id) => api.delete(`/waiting-list/${id}`),
-  acceptWaitlistOffer: (id) => api.post(`/waiting-list/${id}/accept-offer`),
+  acceptWaitlistOffer: (id, idempotencyKey) => api.post(`/waiting-list/${id}/accept-offer`, null, idempotencyKey ? {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  } : undefined),
 
   // Notifications
   getNotifications: (params) => api.get('/notifications', { params }),
@@ -83,6 +93,9 @@ export const slotSyncApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
+  previewBlockedSlot: (resourceId, start, end) => api.get(`/admin/resources/${resourceId}/blocked-slots/preview`, {
+    params: { start, end },
+  }),
   addBlockedSlot: (resourceId, payload) => api.post(`/admin/resources/${resourceId}/blocked-slots`, payload),
   deleteBlockedSlot: (resourceId, blockId) => api.delete(`/admin/resources/${resourceId}/blocked-slots/${blockId}`),
   getAdminWaitlist: (params) => api.get('/admin/waiting-list', { params }),

@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   Clock,
   Info,
+  RefreshCw,
+  Repeat,
   ShieldAlert,
   Sparkles,
   Users,
@@ -19,6 +21,7 @@ import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { QrPassModal } from '../../components/booking/QrPassModal';
 import { GlassPublicHeader, AmbientCanvas } from '../../components/common/GlassShell';
+import { generateIdempotencyKey } from '../../utils/calendarIcs';
 import { formatDate, formatTime, tomorrowIso } from '../../utils/formatters';
 
 export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) {
@@ -45,6 +48,13 @@ export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) 
   const [conflict, setConflict] = useState(null);
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [joiningWl, setJoiningWl] = useState(false);
+
+  // Faculty/Admin/DEV recurring weekly series state
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [recurEndDate, setRecurEndDate] = useState(tomorrowIso());
+  const [recurPreview, setRecurPreview] = useState(null);
+  const [previewingRecur, setPreviewingRecur] = useState(false);
+  const canUseRecurring = user && ['FACULTY', 'ADMIN', 'DEV'].includes(user.role);
 
   useEffect(() => {
     setLoading(true);
@@ -108,31 +118,78 @@ export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) 
     }
     setSubmitting(true);
     setConflict(null);
+    setRecurPreview(null);
     try {
-      const payload = {
-        resourceId: Number(id),
-        bookingDate: selectedDate,
-        startTime: startTime.length === 5 ? `${startTime}:00` : startTime,
-        endTime: endTime.length === 5 ? `${endTime}:00` : endTime,
-        purpose: purpose.trim(),
-        attendeeCount: Number(seatsRequested),
-        seatsRequested: Number(seatsRequested),
-      };
-      const res = await slotSyncApi.createBooking(payload);
-      const created = res.data?.data;
-      setConfirmedBooking(created);
-      setPurpose('');
-      toast.success(res.data?.message || 'Booking confirmed!');
-      loadAvailability();
+      if (isRecurring && canUseRecurring) {
+        const res = await slotSyncApi.createRecurringBooking({
+          resourceId: Number(id),
+          startDate: selectedDate,
+          endDate: recurEndDate,
+          startTime: startTime.length === 5 ? `${startTime}:00` : startTime,
+          endTime: endTime.length === 5 ? `${endTime}:00` : endTime,
+          purpose: purpose.trim(),
+          attendeeCount: Number(seatsRequested),
+          seatsRequested: Number(seatsRequested),
+        });
+        const list = res.data?.data || [];
+        if (list.length > 0) setConfirmedBooking(list[0]);
+        setPurpose('');
+        toast.success(res.data?.message || `Created ${list.length} recurring bookings!`);
+        loadAvailability();
+      } else {
+        const payload = {
+          resourceId: Number(id),
+          bookingDate: selectedDate,
+          startTime: startTime.length === 5 ? `${startTime}:00` : startTime,
+          endTime: endTime.length === 5 ? `${endTime}:00` : endTime,
+          purpose: purpose.trim(),
+          attendeeCount: Number(seatsRequested),
+          seatsRequested: Number(seatsRequested),
+        };
+        const res = await slotSyncApi.createBooking(payload, generateIdempotencyKey('bk'));
+        const created = res.data?.data;
+        setConfirmedBooking(created);
+        setPurpose('');
+        toast.success(res.data?.message || 'Booking confirmed!');
+        loadAvailability();
+      }
     } catch (err) {
       if (err.response?.status === 409 && err.response?.data?.error) {
-        setConflict(err.response.data.error);
-        toast.warning('Slot unavailable — check alternative suggestions below.');
+        if (err.response.data.error.occurrences) {
+          setRecurPreview(err.response.data.error);
+          toast.warning('Recurring series aborted — review conflicting dates below.');
+        } else {
+          setConflict(err.response.data.error);
+          toast.warning('Slot unavailable — availability refreshed with alternatives.');
+        }
+        loadAvailability();
       } else {
         toast.error(extractErrorMessage(err));
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handlePreviewRecurring = async () => {
+    setPreviewingRecur(true);
+    setConflict(null);
+    try {
+      const res = await slotSyncApi.previewRecurringBooking({
+        resourceId: Number(id),
+        startDate: selectedDate,
+        endDate: recurEndDate,
+        startTime: startTime.length === 5 ? `${startTime}:00` : startTime,
+        endTime: endTime.length === 5 ? `${endTime}:00` : endTime,
+        purpose: purpose.trim() || 'Faculty recurring session preview',
+        attendeeCount: Number(seatsRequested),
+        seatsRequested: Number(seatsRequested),
+      });
+      setRecurPreview(res.data?.data);
+    } catch (err) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setPreviewingRecur(false);
     }
   };
 
@@ -288,7 +345,10 @@ export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) 
                     {resource.bookingRules || 'Follow campus reservation guidelines.'}
                   </p>
                   <p className="mt-2 text-[11px] font-semibold text-slate-500">
-                    Duration: {resource.minBookingMinutes}–{resource.maxBookingMinutes} min · Max {resource.maxAdvanceDays} days ahead
+                    Duration: {resource.minBookingMinutes}–{resource.maxBookingMinutes} min · Grid: {resource.slotIncrementMinutes}m · Max {resource.maxAdvanceDays} days ahead
+                  </p>
+                  <p className="mt-1.5 text-[11px] text-slate-500">
+                    Same-day reservations only (IST). Check-in opens 15 min before start; unverified bookings become NO_SHOW after slot end.
                   </p>
                   {resource.requiresApproval && (
                     <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700">
@@ -319,9 +379,19 @@ export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold text-brand-slate">Availability Timeline</h2>
-                <p className="text-xs text-slate-500">Click an open slot on {formatDate(selectedDate)} to populate the booking form.</p>
+                <p className="text-xs text-slate-500">
+                  Click an open slot on {formatDate(selectedDate)} to populate the form.
+                  {availability?.checkedAt && (
+                    <span className="ml-1 font-mono text-[10px] text-cobalt">
+                      (Checked {new Date(availability.checkedAt).toLocaleTimeString()})
+                    </span>
+                  )}
+                </p>
               </div>
               <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-500">
+                <button type="button" onClick={loadAvailability} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-cobalt hover:bg-cobalt-ice">
+                  <RefreshCw className="h-3 w-3" /> Refresh
+                </button>
                 <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> Open</span>
                 <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> Partial</span>
                 <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-rose-400" /> Full / Blocked</span>
@@ -437,8 +507,59 @@ export function ResourceDetailPage({ standalone = false, backTo = '/explore' }) 
                 />
               </div>
 
+              {canUseRecurring && (
+                <div className="rounded-xl border border-cobalt/15 bg-cobalt-ice/40 p-3 space-y-2.5">
+                  <label className="flex items-center gap-2 text-xs font-bold text-cobalt-deep cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isRecurring}
+                      onChange={(e) => { setIsRecurring(e.target.checked); setRecurPreview(null); }}
+                      className="h-4 w-4 rounded border-cobalt/30 text-cobalt"
+                    />
+                    <Repeat className="h-3.5 w-3.5" />
+                    Weekly Recurring Series (Faculty / Staff · All-or-Nothing)
+                  </label>
+                  {isRecurring && (
+                    <div className="space-y-2">
+                      <div>
+                        <label htmlFor="bk-recur-end" className="ss-label text-[11px]">Repeat weekly until (max 12 weeks)</label>
+                        <input
+                          id="bk-recur-end"
+                          type="date"
+                          className="ss-input text-xs"
+                          min={selectedDate}
+                          value={recurEndDate}
+                          onChange={(e) => { setRecurEndDate(e.target.value); setRecurPreview(null); }}
+                          required
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handlePreviewRecurring}
+                        disabled={previewingRecur}
+                        className="ss-btn-secondary w-full py-1.5 text-xs"
+                      >
+                        {previewingRecur ? 'Checking dates...' : 'Preview All Occurrences'}
+                      </button>
+                      {recurPreview?.occurrences?.length > 0 && (
+                        <ul className="max-h-36 space-y-1 overflow-y-auto rounded-lg bg-white p-2 text-[11px]">
+                          {recurPreview.occurrences.map((occ) => (
+                            <li key={occ.date} className="flex items-center justify-between gap-2">
+                              <span className="font-mono font-semibold">{occ.date}</span>
+                              <span className={occ.available ? 'font-bold text-emerald-700' : 'font-bold text-rose-600'}>
+                                {occ.available ? 'Available' : occ.conflictType}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <button type="submit" disabled={submitting || resource.status !== 'ACTIVE'} className="ss-btn-primary w-full py-3">
-                {submitting ? 'Checking & Reserving...' : resource.requiresApproval ? 'Submit Approval Request' : 'Confirm Reservation'}
+                {submitting ? 'Checking & Reserving...' : isRecurring ? 'Book Weekly Series' : resource.requiresApproval ? 'Submit Approval Request' : 'Confirm Reservation'}
               </button>
             </form>
 

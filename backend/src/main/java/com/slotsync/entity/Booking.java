@@ -88,6 +88,12 @@ public class Booking {
     @Column(name = "reminder_sent_at")
     private Instant reminderSentAt;
 
+    @Column(name = "reminder_24h_sent_at")
+    private Instant reminder24hSentAt;
+
+    @Column(name = "recurrence_group_id", length = 64)
+    private String recurrenceGroupId;
+
     @Column(name = "waiting_list_id")
     private Long waitingListId;
 

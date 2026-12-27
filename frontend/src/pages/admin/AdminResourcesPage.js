@@ -50,6 +50,19 @@ export function AdminResourcesPage() {
     reason: '',
     blockType: 'MAINTENANCE',
   });
+  const [blockPreview, setBlockPreview] = useState(null);
+  const [previewingBlock, setPreviewingBlock] = useState(false);
+
+  const [schedules, setSchedules] = useState([]);
+  const [showSchedulesEditor, setShowSchedulesEditor] = useState(false);
+
+  const DEFAULT_DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+  const buildDefaultSchedules = () => DEFAULT_DAYS.map((day) => ({
+    dayOfWeek: day,
+    openTime: day === 'SUNDAY' ? '09:00' : '08:00',
+    closeTime: day === 'SUNDAY' ? '18:00' : '22:00',
+    closed: false,
+  }));
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -76,13 +89,17 @@ export function AdminResourcesPage() {
   const openCreate = () => {
     setEditingId(null);
     setExistingGallery([]);
+    setSchedules(buildDefaultSchedules());
+    setShowSchedulesEditor(false);
     setForm({ ...EMPTY_FORM, categoryId: categories[0]?.id || '' });
     setModalOpen(true);
   };
 
-  const openEdit = (r) => {
+  const openEdit = async (r) => {
     setEditingId(r.id);
     setExistingGallery(Array.isArray(r.galleryUrls) ? r.galleryUrls : []);
+    setSchedules([]);
+    setShowSchedulesEditor(false);
     setForm({
       name: r.name,
       code: r.code,
@@ -105,6 +122,22 @@ export function AdminResourcesPage() {
       status: r.status,
     });
     setModalOpen(true);
+    try {
+      const detRes = await slotSyncApi.getResourceDetail(r.id);
+      const list = detRes.data?.data?.schedules || [];
+      if (list.length > 0) {
+        setSchedules(list.map((s) => ({
+          dayOfWeek: s.dayOfWeek,
+          openTime: String(s.openTime).slice(0, 5),
+          closeTime: String(s.closeTime).slice(0, 5),
+          closed: Boolean(s.closed),
+        })));
+      } else {
+        setSchedules(buildDefaultSchedules());
+      }
+    } catch {
+      setSchedules(buildDefaultSchedules());
+    }
   };
 
   const handleImageUpload = async (e) => {
@@ -151,6 +184,14 @@ export function AdminResourcesPage() {
         requiresApproval: Boolean(form.requiresApproval),
         maxAdvanceDays: Number(form.maxAdvanceDays),
         status: form.status,
+        ...(showSchedulesEditor && schedules.length > 0 ? {
+          schedules: schedules.map((s) => ({
+            dayOfWeek: s.dayOfWeek,
+            openTime: s.openTime.length === 5 ? `${s.openTime}:00` : s.openTime,
+            closeTime: s.closeTime.length === 5 ? `${s.closeTime}:00` : s.closeTime,
+            closed: Boolean(s.closed),
+          })),
+        } : {}),
       };
       if (editingId) {
         await slotSyncApi.updateResource(editingId, payload);
@@ -178,6 +219,23 @@ export function AdminResourcesPage() {
     }
   };
 
+  const previewBlockImpact = async () => {
+    if (!blockTarget || !blockForm.startDateTime || !blockForm.endDateTime) return;
+    setPreviewingBlock(true);
+    try {
+      const res = await slotSyncApi.previewBlockedSlot(
+        blockTarget.id,
+        `${blockForm.startDateTime}:00`,
+        `${blockForm.endDateTime}:00`
+      );
+      setBlockPreview(res.data?.data);
+    } catch (err) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setPreviewingBlock(false);
+    }
+  };
+
   const submitBlockSlot = async (e) => {
     e.preventDefault();
     try {
@@ -189,6 +247,7 @@ export function AdminResourcesPage() {
       });
       toast.success('Maintenance/blackout slot added and affected users notified.');
       setBlockTarget(null);
+      setBlockPreview(null);
       setBlockForm({ startDateTime: '', endDateTime: '', reason: '', blockType: 'MAINTENANCE' });
     } catch (err) {
       toast.error(extractErrorMessage(err));
@@ -363,6 +422,47 @@ export function AdminResourcesPage() {
             <input id="req-app" type="checkbox" checked={form.requiresApproval} onChange={(e) => setForm({ ...form, requiresApproval: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-brand-primary" />
             <label htmlFor="req-app" className="text-sm font-medium text-slate-700">Require administrative approval for bookings</label>
           </div>
+          <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+            <button
+              type="button"
+              onClick={() => setShowSchedulesEditor((v) => !v)}
+              className="flex w-full items-center justify-between text-xs font-extrabold text-cobalt"
+            >
+              <span>7-Day Operating Hours Editor</span>
+              <span>{showSchedulesEditor ? 'Hide' : 'Configure'}</span>
+            </button>
+            {showSchedulesEditor && schedules.length > 0 && (
+              <div className="space-y-1.5 pt-2">
+                {schedules.map((s, idx) => (
+                  <div key={s.dayOfWeek} className="grid grid-cols-12 items-center gap-2 text-xs">
+                    <span className="col-span-3 font-semibold capitalize">{s.dayOfWeek.toLowerCase()}</span>
+                    <input
+                      type="time"
+                      disabled={s.closed}
+                      className="ss-input col-span-3 py-1 text-xs"
+                      value={s.openTime}
+                      onChange={(e) => setSchedules((prev) => prev.map((row, i) => i === idx ? { ...row, openTime: e.target.value } : row))}
+                    />
+                    <input
+                      type="time"
+                      disabled={s.closed}
+                      className="ss-input col-span-3 py-1 text-xs"
+                      value={s.closeTime}
+                      onChange={(e) => setSchedules((prev) => prev.map((row, i) => i === idx ? { ...row, closeTime: e.target.value } : row))}
+                    />
+                    <label className="col-span-3 flex items-center gap-1 text-[11px]">
+                      <input
+                        type="checkbox"
+                        checked={s.closed}
+                        onChange={(e) => setSchedules((prev) => prev.map((row, i) => i === idx ? { ...row, closed: e.target.checked } : row))}
+                      />
+                      Closed
+                    </label>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="flex gap-3 pt-2 sm:col-span-2">
             <button type="button" onClick={() => setModalOpen(false)} className="ss-btn-secondary flex-1">Cancel</button>
             <button type="submit" disabled={saving} className="ss-btn-primary flex-1">{saving ? 'Saving...' : 'Save Resource'}</button>
@@ -373,7 +473,7 @@ export function AdminResourcesPage() {
       {/* Maintenance Block Modal */}
       <Modal
         open={Boolean(blockTarget)}
-        onClose={() => setBlockTarget(null)}
+        onClose={() => { setBlockTarget(null); setBlockPreview(null); }}
         title="Schedule Maintenance / Blackout Slot"
         subtitle={blockTarget?.name}
       >
@@ -381,12 +481,34 @@ export function AdminResourcesPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="ss-label">Start Date & Time</label>
-              <input type="datetime-local" className="ss-input" value={blockForm.startDateTime} onChange={(e) => setBlockForm({ ...blockForm, startDateTime: e.target.value })} required />
+              <input type="datetime-local" className="ss-input" value={blockForm.startDateTime} onChange={(e) => { setBlockForm({ ...blockForm, startDateTime: e.target.value }); setBlockPreview(null); }} required />
             </div>
             <div>
               <label className="ss-label">End Date & Time</label>
-              <input type="datetime-local" className="ss-input" value={blockForm.endDateTime} onChange={(e) => setBlockForm({ ...blockForm, endDateTime: e.target.value })} required />
+              <input type="datetime-local" className="ss-input" value={blockForm.endDateTime} onChange={(e) => { setBlockForm({ ...blockForm, endDateTime: e.target.value }); setBlockPreview(null); }} required />
             </div>
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={previewBlockImpact}
+              disabled={previewingBlock || !blockForm.startDateTime || !blockForm.endDateTime}
+              className="ss-btn-secondary w-full text-xs"
+            >
+              {previewingBlock ? 'Checking affected bookings...' : 'Preview Affected Bookings & Offers'}
+            </button>
+            {blockPreview && (
+              <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <p className="font-bold">
+                  Impact Preview: {blockPreview.affectedBookingCount} booking(s) · {blockPreview.affectedOfferCount} active offer(s) overlap this window.
+                </p>
+                {blockPreview.affectedReferences?.length > 0 && (
+                  <p className="mt-1 font-mono text-[11px]">
+                    Refs: {blockPreview.affectedReferences.join(', ')}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
           <div>
             <label className="ss-label">Block Type</label>
@@ -401,8 +523,8 @@ export function AdminResourcesPage() {
             <textarea rows={2} className="ss-input" placeholder="e.g., HVAC inspection and projector recalibration" value={blockForm.reason} onChange={(e) => setBlockForm({ ...blockForm, reason: e.target.value })} required />
           </div>
           <div className="flex gap-3">
-            <button type="button" onClick={() => setBlockTarget(null)} className="ss-btn-secondary flex-1">Cancel</button>
-            <button type="submit" className="ss-btn-primary flex-1">Block Slot</button>
+            <button type="button" onClick={() => { setBlockTarget(null); setBlockPreview(null); }} className="ss-btn-secondary flex-1">Cancel</button>
+            <button type="submit" className="ss-btn-primary flex-1">Block Slot &amp; Notify</button>
           </div>
         </form>
       </Modal>

@@ -57,20 +57,27 @@ public class WaitingListService {
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
     private final SiteSettingsService siteSettingsService;
+    private final IdempotencyService idempotencyService;
     private final SlotSyncProperties properties;
     private final Clock campusClock;
     private final SlotSyncMapper mapper;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public WaitingListDto joinWaitingList(JoinWaitlistRequest req, User actor, String ipAddress) {
+        if (!actor.isActive()) {
+            throw new SlotSyncException(HttpStatus.FORBIDDEN, "Your account is inactive.");
+        }
         LocalDateTime start = LocalDateTime.of(req.requestedDate(), req.requestedStartTime());
         LocalDateTime end = LocalDateTime.of(req.requestedDate(), req.requestedEndTime());
 
         if (!start.isBefore(end)) {
             throw new BadRequestException("Requested end time must be after start time.");
         }
-        if (start.isBefore(LocalDateTime.now(campusClock))) {
-            throw new BadRequestException("Cannot join the waiting list for a past time slot.");
+        if (start.getSecond() != 0 || start.getNano() != 0 || end.getSecond() != 0 || end.getNano() != 0) {
+            throw new BadRequestException("Requested times must align to exact whole minutes.");
+        }
+        if (!start.isAfter(LocalDateTime.now(campusClock))) {
+            throw new BadRequestException("Cannot join the waiting list for a past or current time slot.");
         }
 
         // Lock resource row so active checks and duplicate prevention serialize
@@ -142,16 +149,26 @@ public class WaitingListService {
                 "Resource " + resource.getCode() + " score=" + breakdown.totalScore() + " urgency=" + urgency, ipAddress);
 
         int position = computeQueuePosition(entry);
-        return mapper.toWaitingListDto(entry, position);
+        return mapper.toWaitingListDto(entry, position,
+                breakdown.waitDurationScore(), breakdown.urgencyScore(),
+                breakdown.failedAttemptsScore(), breakdown.fairnessScore());
     }
 
     @Transactional(readOnly = true)
     public List<WaitingListDto> getMyWaitlist(Long userId) {
+        Instant now = Instant.now();
+        long recentBookings = countRecentBookings(userId);
         return waitingListRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
-                .map(entry -> mapper.toWaitingListDto(
-                        entry,
-                        entry.getStatus() == WaitingListStatus.WAITING ? computeQueuePosition(entry) : null
-                ))
+                .map(entry -> {
+                    ScoreBreakdown bd = priorityAlgorithm.score(new WaitingCandidate(
+                            entry.getId(), entry.getCreatedAt(), entry.getUrgencyLevel(),
+                            entry.getPreviousFailedAttempts(), recentBookings), now);
+                    return mapper.toWaitingListDto(
+                            entry,
+                            entry.getStatus() == WaitingListStatus.WAITING ? computeQueuePosition(entry) : null,
+                            bd.waitDurationScore(), bd.urgencyScore(), bd.failedAttemptsScore(), bd.fairnessScore()
+                    );
+                })
                 .toList();
     }
 
@@ -200,9 +217,29 @@ public class WaitingListService {
     /**
      * Atomically accepts a temporary waiting-list offer and converts it into a confirmed/pending Booking.
      * Serializes on the parent Resource row lock to guarantee zero double allocation.
+     * Supports durable Idempotency-Key retries.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = SlotSyncException.class)
     public BookingDto acceptOffer(Long entryId, User actor, String ipAddress) {
+        return acceptOffer(entryId, actor, ipAddress, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = SlotSyncException.class)
+    public BookingDto acceptOffer(Long entryId, User actor, String ipAddress, String rawIdempotencyKey) {
+        if (!actor.isActive()) {
+            throw new SlotSyncException(HttpStatus.FORBIDDEN, "Your account is deactivated.");
+        }
+        String idempotencyKey = idempotencyService.normalizeKey(rawIdempotencyKey);
+        String reqHash = idempotencyKey != null
+                ? idempotencyService.hashPayload(Map.of("action", "ACCEPT_OFFER", "entryId", entryId))
+                : null;
+        if (idempotencyKey != null) {
+            var cached = idempotencyService.lookup(idempotencyKey, actor.getId(), "WAITLIST_ACCEPT", reqHash);
+            if (cached.isPresent()) {
+                return idempotencyService.deserialize(cached.get().responseJson(), BookingDto.class);
+            }
+        }
+
         WaitingListEntry preview = waitingListRepository.findWithDetailsById(entryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Waiting-list entry not found."));
 
@@ -213,6 +250,15 @@ public class WaitingListService {
         // Acquire lock on the parent Resource first
         Resource resource = resourceRepository.findByIdForUpdate(preview.getResource().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Resource not found."));
+
+        // Re-check idempotency AFTER acquiring the resource lock (handles simultaneous identical retries cleanly)
+        if (idempotencyKey != null) {
+            var cached = idempotencyService.lookup(idempotencyKey, actor.getId(), "WAITLIST_ACCEPT", reqHash);
+            if (cached.isPresent()) {
+                return idempotencyService.deserialize(cached.get().responseJson(), BookingDto.class);
+            }
+        }
+
         WaitingListEntry entry = waitingListRepository.findWithDetailsById(entryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Waiting-list entry not found."));
 
@@ -227,10 +273,15 @@ public class WaitingListService {
                     "This waiting-list offer has expired and been offered to the next eligible user.");
         }
 
-        // Re-verify conflict excluding this entry's own offer hold
+        // Re-verify conflict excluding this entry's own offer hold (also revalidates resource active, hours, blackouts, capacity)
         ConflictResult check = verifySlotAvailableExcludingOffer(resource, entry);
         if (check.hasConflict()) {
             throw new BookingConflictException("This slot is no longer available: " + check.message());
+        }
+
+        if (bookingRepository.existsUserOverlapOnResource(
+                actor.getId(), resource.getId(), CAPACITY_STATUSES, entry.getStartDateTime(), entry.getEndDateTime())) {
+            throw new BookingConflictException("You already have an overlapping active booking for this resource.");
         }
 
         BookingStatus initialStatus = resource.isRequiresApproval()
@@ -276,7 +327,11 @@ public class WaitingListService {
         auditLogService.record(actor, "WAITING_LIST_OFFER_ACCEPTED", "BOOKING", String.valueOf(booking.getId()),
                 "Converted waitlist #" + entry.getId() + " to booking " + booking.getBookingReference(), ipAddress);
 
-        return mapper.toBookingDto(booking);
+        BookingDto dto = mapper.toBookingDto(booking);
+        if (idempotencyKey != null) {
+            idempotencyService.store(idempotencyKey, actor.getId(), "WAITLIST_ACCEPT", reqHash, 200, dto);
+        }
+        return dto;
     }
 
     /**
@@ -301,7 +356,7 @@ public class WaitingListService {
         Map<Long, WaitingListEntry> byId = new HashMap<>();
         List<WaitingCandidate> candidates = new ArrayList<>();
         for (WaitingListEntry e : eligible) {
-            if (e.getStartDateTime().isBefore(LocalDateTime.now(campusClock))) {
+            if (!e.getStartDateTime().isAfter(LocalDateTime.now(campusClock)) || !e.getUser().isActive()) {
                 e.setStatus(WaitingListStatus.EXPIRED);
                 e.setActiveKey(null);
                 waitingListRepository.save(e);
@@ -321,6 +376,12 @@ public class WaitingListService {
         List<WaitingCandidate> ranked = priorityAlgorithm.rank(candidates, now);
         for (WaitingCandidate candidate : ranked) {
             WaitingListEntry entry = byId.get(candidate.id());
+            // Skip candidates who already hold an overlapping active booking on the same resource
+            if (bookingRepository.existsUserOverlapOnResource(
+                    entry.getUser().getId(), resource.getId(), CAPACITY_STATUSES,
+                    entry.getStartDateTime(), entry.getEndDateTime())) {
+                continue;
+            }
             ConflictResult check = verifySlotAvailableExcludingOffer(resource, entry);
             if (!check.hasConflict()) {
                 int expiryMinutes = siteSettingsService.getOfferExpiryMinutes();

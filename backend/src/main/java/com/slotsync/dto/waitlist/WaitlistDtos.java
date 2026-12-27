@@ -49,6 +49,10 @@ public final class WaitlistDtos {
             Long acceptedBookingId,
             String acceptedBookingReference,
             Integer queuePosition,
-            Instant createdAt
+            Instant createdAt,
+            Double waitDurationScore,
+            Double urgencyScore,
+            Double failedAttemptsScore,
+            Double fairnessScore
     ) {}
 }

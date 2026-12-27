@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,6 +40,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final NotificationRepository notificationRepository;
     private final BlockedSlotRepository blockedSlotRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Clock campusClock;
 
     @Override
     @Transactional
@@ -145,7 +147,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         Resource buildPod = findByCode(resources, "DEV-CAP-108", resources.get(0));
         Resource projector = findByCode(resources, "EQP-PRJ-01", resources.get(0));
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(campusClock);
 
         // Historical completed bookings over the past week
         saveBooking(aiLab, student1, today.minusDays(5), 10, 12, "CNN Training Sprint (Demo)", 2, BookingStatus.COMPLETED);

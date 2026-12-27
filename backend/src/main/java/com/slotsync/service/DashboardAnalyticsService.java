@@ -48,6 +48,7 @@ public class DashboardAnalyticsService {
     private final BookingRepository bookingRepository;
     private final WaitingListRepository waitingListRepository;
     private final AuditLogRepository auditLogRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
     private final ResourceService resourceService;
@@ -207,6 +208,9 @@ public class DashboardAnalyticsService {
         }
         target.setActive(active);
         target = userRepository.save(target);
+        if (!active) {
+            refreshTokenRepository.revokeAllForUser(target.getId(), java.time.Instant.now());
+        }
         auditLogService.record(actor, active ? "USER_ACTIVATED" : "USER_DEACTIVATED",
                 "USER", String.valueOf(userId), "Set active=" + active + " for " + target.getEmail(), ipAddress);
         return mapper.toUserDto(target);

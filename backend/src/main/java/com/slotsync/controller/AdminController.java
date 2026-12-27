@@ -10,6 +10,7 @@ import com.slotsync.dto.dashboard.DashboardDtos.AdminDashboardDto;
 import com.slotsync.dto.dashboard.DashboardDtos.AnalyticsDto;
 import com.slotsync.dto.dashboard.DashboardDtos.AuditLogDto;
 import com.slotsync.dto.resource.ResourceDtos.BlockedSlotDto;
+import com.slotsync.dto.resource.ResourceDtos.BlockedSlotPreviewDto;
 import com.slotsync.dto.resource.ResourceDtos.CreateBlockedSlotRequest;
 import com.slotsync.dto.resource.ResourceDtos.ResourceDto;
 import com.slotsync.dto.resource.ResourceDtos.UpsertResourceRequest;
@@ -169,6 +170,15 @@ public class AdminController {
     public ApiResponse<Map<String, String>> uploadImage(@RequestParam("file") MultipartFile file) {
         String url = fileStorageService.storeImage(file);
         return ApiResponse.ok("Image uploaded.", Map.of("url", url));
+    }
+
+    @GetMapping("/resources/{id}/blocked-slots/preview")
+    public ApiResponse<BlockedSlotPreviewDto> previewBlockedSlot(
+            @PathVariable Long id,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime start,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime end
+    ) {
+        return ApiResponse.ok(resourceService.previewBlockedSlot(id, start, end));
     }
 
     @PostMapping("/resources/{id}/blocked-slots")

@@ -14,15 +14,16 @@ $$s_1 < e_2 \land e_1 > s_2$$
 Adjacent bookings (e.g., `10:00–11:00` and `11:00–12:00`) do **not** conflict.
 
 ### Rules Checked
-1. Date and time validity (`start < end`, not in the past).
-2. Resource operating hours for the requested `DayOfWeek`.
-3. Duration bounds (`minBookingMinutes <= duration <= maxBookingMinutes`), slot increment alignment, and `maxAdvanceDays`.
-4. Maintenance/event blackout overlaps (`blocked_slots`).
-5. Active reservation overlap filtering (considers `PENDING_APPROVAL`, `CONFIRMED`, `CHECKED_IN`; ignores `CANCELLED`, `REJECTED`, `NO_SHOW`, `COMPLETED`).
-6. Active unexpired `waiting_list` offers (`status = OFFERED` and `offerExpiresAt > now`) reserve capacity so new public bookings cannot steal an offered slot!
-7. Booking mode enforcement:
+1. Defensive null/bounds checks on `rules`, `capacity`, duration settings, `now`, `operatingWindow`, and interval lists.
+2. Date and time validity (`start < end`, exact whole-minute precision with zero seconds/nanos, same-calendar-day IST invariant, strict `start > now` relative to injected `Asia/Kolkata` `campusClock`).
+3. Resource operating hours for the requested `DayOfWeek`.
+4. Duration bounds (`minBookingMinutes <= duration <= maxBookingMinutes`), **both start-time grid alignment (relative to `openTime`) and duration increment alignment**, and `maxAdvanceDays`.
+5. Maintenance/event blackout overlaps (`blocked_slots`).
+6. Active reservation overlap filtering (considers `PENDING_APPROVAL`, `CONFIRMED`, `CHECKED_IN`; ignores `CANCELLED`, `REJECTED`, `NO_SHOW`, `COMPLETED`).
+7. Active unexpired `waiting_list` offers (`status = OFFERED` and `offerExpiresAt > now`) reserve capacity so new public bookings cannot steal an offered slot!
+8. Booking mode enforcement:
    - `EXCLUSIVE`: any overlap causes a conflict.
-   - `SHARED_CAPACITY`: peak simultaneous reserved seats across the requested interval (computed via a **sweep-line event algorithm**) plus `requestedSeats` must not exceed `resource.capacity`.
+   - `SHARED_CAPACITY`: overflow-safe `long` peak simultaneous reserved seats across the requested interval (computed via a **sweep-line event algorithm** ordering departures before arrivals) plus `requestedSeats` must not exceed `resource.capacity`.
 
 ### Complexity
 - Exclusive conflict scan: **O(B + M)** time, **O(1)** extra space (B = active bookings in window, M = blocked slots).

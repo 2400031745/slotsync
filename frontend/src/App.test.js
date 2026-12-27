@@ -6,6 +6,8 @@ import { LandingPage } from './pages/public/LandingPage';
 import { LoginPage } from './pages/public/LoginPage';
 import { RegisterPage } from './pages/public/RegisterPage';
 import { FeedbackPage } from './pages/shared/FeedbackPage';
+import { ScannerPage } from './pages/shared/ScannerPage';
+import { WaitingListPage } from './pages/shared/WaitingListPage';
 import { ToastProvider } from './context/ToastContext';
 import { SiteConfigProvider } from './context/SiteConfigContext';
 import { StatusBadge } from './components/common/StatusBadge';
@@ -36,6 +38,9 @@ jest.mock('./services/endpoints', () => ({
     getPublicStats: jest.fn(),
     getDepartments: jest.fn(),
     getMyFeedback: jest.fn(),
+    getMyWaitlist: jest.fn(),
+    scannerVerify: jest.fn(),
+    scannerCheckIn: jest.fn(),
   },
 }));
 
@@ -50,6 +55,51 @@ beforeEach(() => {
   });
   slotSyncApi.getMyFeedback.mockResolvedValue({
     data: { success: true, data: { content: [] } },
+  });
+  slotSyncApi.getMyWaitlist.mockResolvedValue({
+    data: {
+      success: true,
+      data: [
+        {
+          id: 99,
+          resourceName: 'Peacock Hall',
+          building: 'Central Block',
+          requestedDate: '2027-01-15',
+          requestedStartTime: '10:00:00',
+          requestedEndTime: '11:00:00',
+          seatsRequested: 1,
+          purpose: 'Guest talk',
+          urgencyLevel: 'HIGH',
+          priorityScore: 54.0,
+          fairnessAdjustmentScore: 100,
+          previousFailedAttempts: 0,
+          status: 'WAITING',
+          queuePosition: 1,
+          waitDurationScore: 20,
+          urgencyScore: 80,
+          failedAttemptsScore: 0,
+          fairnessScore: 100,
+        },
+      ],
+    },
+  });
+  slotSyncApi.scannerVerify.mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        outcome: 'TOO_EARLY',
+        message: 'Too early. Check-in opens 15 min prior.',
+        bookingReference: 'SYN-ABCD1234',
+        resourceName: 'Rose Hall',
+        building: 'C-Block',
+        bookingDate: '2027-01-15',
+        startTime: '10:00:00',
+        endTime: '11:00:00',
+        seatsReserved: 1,
+        attendeeName: 'Test Student',
+        status: 'CONFIRMED',
+      },
+    },
   });
 });
 
@@ -116,6 +166,27 @@ describe('SlotSync Frontend Core Workflows', () => {
     expect(screen.getByLabelText(/Severity/i)).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText(/No feedback submitted yet/i)).toBeInTheDocument();
+    });
+  });
+
+  test('waiting list page renders transparent 40/30/20/10 score breakdown and policy notice', async () => {
+    renderWithProviders(<WaitingListPage />);
+    await waitFor(() => {
+      expect(screen.getByText(/Peacock Hall/i)).toBeInTheDocument();
+      expect(screen.getByText(/Wait Time \(40%\)/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Urgency \(30%\)/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/Exact wait times cannot be promised/i)).toBeInTheDocument();
+    });
+  });
+
+  test('QR scanner verifies booking reference and renders clear TOO_EARLY status', async () => {
+    renderWithProviders(<ScannerPage />);
+    const input = screen.getByLabelText(/Booking Reference or Scanned QR Payload/i);
+    await userEvent.type(input, 'SYN-ABCD1234');
+    await userEvent.click(screen.getByRole('button', { name: /^Verify Pass$/i }));
+    await waitFor(() => {
+      expect(screen.getAllByText(/TOO EARLY/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/Rose Hall/i).length).toBeGreaterThanOrEqual(1);
     });
   });
 });

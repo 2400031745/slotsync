@@ -1,90 +1,76 @@
 # SlotSync REST API Reference
 
-Base URL: `http://localhost:8080/api` (dev) or `/api` (behind Nginx reverse proxy).
-Interactive OpenAPI/Swagger UI (enabled in `dev` profile): `http://localhost:8080/swagger-ui.html`.
+Base URL: `/api` (proxied same-origin by Nginx in Docker/Railway production) or `http://localhost:8080/api` in local development.
+Swagger/OpenAPI is disabled in production (`SWAGGER_ENABLED=false`, returns `404`).
 
-All responses use the unified `ApiResponse` envelope:
-
+All responses use `ApiResponse<T>`:
 ```json
 {
   "success": true,
   "message": "Success",
   "data": { ... },
   "error": null,
-  "timestamp": "2026-12-25T10:00:00Z"
+  "timestamp": "2026-12-27T07:00:00Z"
 }
 ```
 
-## Authentication Endpoints (`/api/auth`)
-
+## Health, Readiness & Metadata
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/register` | Public | Register as `STUDENT` or `FACULTY` (`ADMIN` blocked with `400`). Returns access JWT + sets `HttpOnly` refresh cookie. |
-| `POST` | `/api/auth/login` | Public | Authenticate email + password (rate-limited). Returns access JWT + refresh cookie. |
-| `POST` | `/api/auth/refresh` | Refresh Cookie + Origin/Header Guard | Rotate refresh token family and issue new short-lived access JWT. |
-| `POST` | `/api/auth/logout` | Optional Bearer + Cookie + Origin Guard | Revoke refresh token family and clear cookie. |
-| `POST` | `/api/auth/forgot-password` | Public | Non-enumerating password reset request logged to audit trail. |
-| `GET` | `/api/auth/me` | Authenticated | Return current user profile DTO. |
-| `PUT` | `/api/auth/me` | Authenticated | Update name, phone, bio, or department. |
+| `GET` | `/api/health` | Public | Liveness + safe build metadata (`version`, `commitSha`, `buildTime`, `timezone`). |
+| `GET` | `/api/ready` | Public | Deep readiness: DB `SELECT 1`, Flyway migration count/version, `scheduler_locks` heartbeats (`503` if DB down). |
+| `GET` | `/api/meta/stats` | Public | Live aggregate counts. |
+| `GET` | `/api/meta/site-config` | Public | Public branding/banner/maintenance flags. |
+| `GET` | `/api/meta/categories` · `/departments` · `/buildings` | Public | Catalog taxonomy. |
+| `GET` | `/api/uploads/{filename}` | Public | Persistent uploaded resource images from MySQL (`X-Content-Type-Options: nosniff`). |
 
-## Public Catalog & Metadata Endpoints
-
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/api/health` | Application health status (`UP`). |
-| `GET` | `/api/meta/stats` | Live aggregate counts for the landing page. |
-| `GET` | `/api/meta/categories` | All resource categories. |
-| `GET` | `/api/meta/departments` | All academic departments. |
-| `GET` | `/api/meta/buildings` | Distinct campus buildings. |
-| `GET` | `/api/resources` | Search, filter (`categoryId`, `categorySlug`, `building`, `minCapacity`, `status`, `search`), sort, and paginate resources. |
-| `GET` | `/api/resources/{id}` | Resource details, operating hours, upcoming maintenance blocks, and today's utilization. |
-| `GET` | `/api/resources/{id}/availability?date=YYYY-MM-DD` | Real-time slot availability timeline with open/partial/full/blocked/past states. |
-
-## Booking Endpoints (`/api/bookings`)
-
+## Authentication (`/api/auth`)
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/bookings` | Authenticated | Transactionally create a booking with `PESSIMISTIC_WRITE` resource locking. On `409 Conflict`, returns conflict type, explanation, `waitlistEligible`, and top 3 alternative slots. |
-| `GET` | `/api/bookings/my?tab=ALL\|UPCOMING\|ACTIVE\|COMPLETED\|CANCELLED` | Authenticated | Paginated personal booking history. |
-| `GET` | `/api/bookings/{id}` | Owner or `ADMIN` | Fetch a single booking record. |
-| `PATCH` | `/api/bookings/{id}/cancel` | Owner or `ADMIN` | Cancel booking with reason & timestamp; triggers Algorithm B waiting-list promotion. |
-| `POST` | `/api/bookings/check-in` | Owner or `ADMIN` | Check in using the booking's unique QR token. |
+| `POST` | `/api/auth/register` | Public | Register `STUDENT`/`FACULTY` (`ADMIN`/`DEV` blocked). Sends 6-digit OTP via Brevo HTTPS / SMTP. |
+| `POST` | `/api/auth/verify-otp` | Public | Verify OTP (5-try locked cap) and establish session. |
+| `POST` | `/api/auth/resend-otp` | Public | Resend OTP after cooldown. |
+| `POST` | `/api/auth/login` | Public | Rate-limited (per-IP & per-email) authentication. |
+| `POST` | `/api/auth/refresh` | Cookie + Origin Guard | Rotate refresh token family (10s dual-tab grace; reuse revokes family). |
+| `POST` | `/api/auth/logout` | Cookie + Origin Guard | Revoke token family & clear cookie. |
+| `POST` | `/api/auth/forgot-password` · `/reset-password` | Public | Non-enumerating OTP reset with locked 5-try cap. |
+| `GET` / `PUT` | `/api/auth/me` | Authenticated | Read or update own profile (cannot alter role/active/universityId). |
 
-## Waiting List Endpoints (`/api/waiting-list`)
-
+## Resources, Bookings & Scanner
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/waiting-list` | Authenticated | Join priority waiting list (duplicate active requests blocked with `409`). |
-| `GET` | `/api/waiting-list/my` | Authenticated | User's waiting-list entries with live priority score & rank. |
-| `DELETE` | `/api/waiting-list/{id}` | Owner or `ADMIN` | Leave queue; if entry held an active offer, advances queue to next eligible candidate. |
-| `POST` | `/api/waiting-list/{id}/accept-offer` | Owner | Atomically convert active temporary offer into a confirmed/pending booking. |
+| `GET` | `/api/resources` · `/{id}` · `/{id}/availability?date=` | Public | Search/filter/paginate spaces, details, & slot timeline (`checkedAt` freshness). |
+| `POST` | `/api/bookings` | Authenticated | Atomic booking (`SELECT ... FOR UPDATE`). Supports `Idempotency-Key` header. Rejects same-user overlap on same resource. |
+| `POST` | `/api/bookings/recurring/preview` | `FACULTY`/`ADMIN`/`DEV` | Preview up to 12 weekly occurrences without mutating DB. |
+| `POST` | `/api/bookings/recurring` | `FACULTY`/`ADMIN`/`DEV` | All-or-nothing weekly series sharing `recurrenceGroupId`. |
+| `GET` | `/api/bookings/my` · `/{id}` | Authenticated (Owner/`ADMIN`/`DEV`) | Personal booking history / single booking. |
+| `PATCH` | `/api/bookings/{id}/cancel` | Owner / `ADMIN` / `DEV` | Cancel with reason & timestamp; triggers waitlist promotion & linked event cancel. |
+| `POST` | `/api/bookings/check-in` | Owner / `ADMIN` / `DEV` | Self check-in within `[start - 15m, end]` IST. |
+| `POST` | `/api/scanner/verify` · `/check-in` | `FACULTY`/`ADMIN`/`DEV` | Operator QR/reference verification & desk check-in returning non-PII outcomes (`VALID`, `CHECKED_IN`, `TOO_EARLY`, `EXPIRED`, `ALREADY_CHECKED_IN`, `CANCELLED`, `PENDING_APPROVAL`, `NOT_FOUND`). Never logs raw QR tokens. |
 
-## Notifications & Personal Dashboard
-
+## Waiting List (`/api/waiting-list`), Campus Hub, Notifications & Feedback
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/dashboard/me` | Authenticated | User KPI counts, upcoming bookings, 7-day trend chart, recently available resources. |
-| `GET` | `/api/notifications` | Authenticated | Paginated in-app notifications + unread badge count. |
-| `PATCH` | `/api/notifications/{id}/read` | Owner | Mark notification read. |
-| `PATCH` | `/api/notifications/read-all` | Authenticated | Mark all unread notifications read. |
+| `POST` / `GET` / `DELETE` | `/api/waiting-list` · `/my` · `/{id}` | Authenticated | Join (minute precision, `start > now`), view with 40/30/20/10 score breakdown, or cancel. |
+| `POST` | `/api/waiting-list/{id}/accept-offer` | Owner | Supports `Idempotency-Key`. Atomically revalidates rules, resource, & user active state. |
+| `GET` / `POST` | `/api/campus/map-summary` · `/resources/{id}/companions` · `/clubs` · `/events` · `/favorites` · `/reliability` | Mixed | KL campus map, paired AV kits, SAC clubs, booking-linked events & RSVPs, favorites, reliability score. |
+| `GET` / `PATCH` | `/api/notifications` · `/{id}/read` · `/read-all` | Authenticated | In-app notifications & unread counts. |
+| `POST` / `GET` / `DELETE` | `/api/feedback` · `/my` · `/{id}` · `/{id}/attachment` | Authenticated | Submit feedback/bug reports with validated persistent MySQL attachments (max 5 MB, magic bytes, `nosniff`). |
+| `GET` | `/api/dashboard/me` | Authenticated | Personal KPIs & 7-day activity trend. |
 
-## Admin Endpoints (`/api/admin/**` — requires `ROLE_ADMIN`)
+## Administration (`/api/admin/**` — `ADMIN`, `DEV`)
+- `GET /api/admin/dashboard` · `/analytics` · `/users` · `/bookings` · `/waiting-list` · `/audit-logs` · `/feedback`
+- `PATCH /api/admin/users/{id}/status?active=` (revokes refresh tokens on deactivation; `ADMIN` cannot modify `ADMIN`/`DEV`)
+- `PATCH /api/admin/bookings/{id}/approve` · `/reject` · `/cancel`
+- `POST /api/admin/resources` · `PUT /api/admin/resources/{id}` (locks row; guards capacity shrink & `bookingMode` change) · `DELETE /api/admin/resources/{id}`
+- `POST /api/admin/resources/upload-image` (magic-byte + `ImageIO` validation, stored in `uploaded_images`)
+- `GET /api/admin/resources/{id}/blocked-slots/preview?start=&end=` · `POST` / `DELETE /blocked-slots`
+- `PATCH /api/admin/feedback/{id}`
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/api/admin/dashboard` | KPI overview, 7-day trends, popular resources, category breakdown, peak hours. |
-| `GET` | `/api/admin/analytics?period=daily\|weekly\|monthly` | Full utilization & trend analytics. |
-| `GET` | `/api/admin/users` | Search/filter/paginate users. |
-| `PATCH` | `/api/admin/users/{id}/status?active=true\|false` | Activate or deactivate user accounts. |
-| `GET` | `/api/admin/bookings` | Filter/search all bookings across campus. |
-| `PATCH` | `/api/admin/bookings/{id}/approve` | Approve pending booking. |
-| `PATCH` | `/api/admin/bookings/{id}/reject` | Reject pending booking with reason & promote waitlist. |
-| `PATCH` | `/api/admin/bookings/{id}/cancel` | Cancel booking as admin with reason & promote waitlist. |
-| `POST` | `/api/admin/resources` | Create campus resource + operating schedules. |
-| `PUT` | `/api/admin/resources/{id}` | Update resource metadata, capacity, rules, or schedules. |
-| `DELETE` | `/api/admin/resources/{id}` | Soft-deactivate resource (`status = INACTIVE`). |
-| `POST` | `/api/admin/resources/upload-image` | Upload validated JPEG/PNG/WebP image (max 5 MB). |
-| `POST` | `/api/admin/resources/{id}/blocked-slots` | Add maintenance/event/holiday blackout & notify affected users. |
-| `DELETE` | `/api/admin/resources/{id}/blocked-slots/{blockId}` | Remove blackout slot. |
-| `GET` | `/api/admin/waiting-list` | View all waiting-list entries. |
-| `GET` | `/api/admin/audit-logs` | Searchable security & operations audit trail. |
+## Singleton Developer Control Plane (`/api/dev/**` — `DEV` only)
+- `GET /api/dev/system-overview` · `/mail-status` (masked sender only) · `/site-settings`
+- `PUT /api/dev/site-settings`
+- `PATCH /api/dev/users/{id}/role` (enforces singleton DEV + revokes user refresh tokens)
+- `DELETE /api/dev/users/{id}`
+- `POST /api/dev/broadcast`
+- `POST` / `DELETE /api/dev/departments` · `/categories`

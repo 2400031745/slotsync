@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, QrCode, XCircle } from 'lucide-react';
+import { Calendar, CalendarPlus, ChevronLeft, ChevronRight, QrCode, Repeat, XCircle } from 'lucide-react';
 import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -7,6 +7,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
 import { Modal } from '../../components/common/Modal';
 import { QrPassModal } from '../../components/booking/QrPassModal';
+import { downloadBookingIcs } from '../../utils/calendarIcs';
 import { formatDate, formatTime } from '../../utils/formatters';
 
 const TABS = [
@@ -115,7 +116,14 @@ export function MyBookingsPage() {
                   const canCancel = b.status === 'PENDING_APPROVAL' || b.status === 'CONFIRMED';
                   return (
                     <tr key={b.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="px-5 py-4 font-mono text-xs font-bold text-brand-primary">{b.bookingReference}</td>
+                      <td className="px-5 py-4 font-mono text-xs font-bold text-brand-primary">
+                        <div>{b.bookingReference}</div>
+                        {b.recurrenceGroupId && (
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-cobalt-ice px-2 py-0.5 font-sans text-[10px] font-bold text-cobalt">
+                            <Repeat className="h-2.5 w-2.5" /> Series
+                          </span>
+                        )}
+                      </td>
                       <td className="px-5 py-4">
                         <p className="font-bold text-brand-slate">{b.resourceName}</p>
                         <p className="text-xs text-slate-500">{b.building} · {b.seatsReserved} seat{b.seatsReserved > 1 ? 's' : ''}</p>
@@ -134,6 +142,18 @@ export function MyBookingsPage() {
                           >
                             <QrCode className="h-3.5 w-3.5" /> QR Pass
                           </button>
+                          {b.status !== 'CANCELLED' && b.status !== 'REJECTED' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (downloadBookingIcs(b)) toast.success('Calendar invite (.ics) downloaded.');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-cobalt/20 bg-white px-2.5 py-1.5 text-xs font-semibold text-cobalt hover:bg-cobalt-ice"
+                              title="Download .ics calendar event"
+                            >
+                              <CalendarPlus className="h-3.5 w-3.5" /> .ics
+                            </button>
+                          )}
                           {canCancel && (
                             <button
                               type="button"
@@ -180,9 +200,12 @@ export function MyBookingsPage() {
         subtitle={`Release ${cancelTarget?.resourceName} (${cancelTarget?.bookingReference})?`}
       >
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">
-            Cancellation is recorded with a timestamp. Freed capacity is automatically offered to the highest-priority user on the waiting list.
-          </p>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
+            <p className="font-bold">Cancellation &amp; No-Show Policy (IST)</p>
+            <p>• Cancel before your slot begins to release capacity immediately for waiting-list requests.</p>
+            <p>• Check-in opens 15 min prior to start; confirmed reservations without check-in after end time are marked <strong>NO_SHOW</strong>.</p>
+            <p>• All cancellations are timestamped and permanently recorded in the audit trail.</p>
+          </div>
           <div>
             <label htmlFor="cancel-reason" className="ss-label">Reason (optional)</label>
             <textarea

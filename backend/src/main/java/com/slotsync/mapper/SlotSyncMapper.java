@@ -128,11 +128,21 @@ public class SlotSyncMapper {
                 b.getCancellationReason(),
                 b.getCancelledAt(),
                 b.getApprovedAt(),
-                b.getCreatedAt()
+                b.getCreatedAt(),
+                b.getRecurrenceGroupId()
         );
     }
 
     public WaitingListDto toWaitingListDto(WaitingListEntry w, Integer queuePosition) {
+        return toWaitingListDto(w, queuePosition, null, null, null, null);
+    }
+
+    public WaitingListDto toWaitingListDto(WaitingListEntry w,
+                                           Integer queuePosition,
+                                           Double waitDurationScore,
+                                           Double urgencyScore,
+                                           Double failedAttemptsScore,
+                                           Double fairnessScore) {
         return new WaitingListDto(
                 w.getId(),
                 w.getResource().getId(),
@@ -160,7 +170,11 @@ public class SlotSyncMapper {
                 w.getAcceptedBooking() != null ? w.getAcceptedBooking().getId() : null,
                 w.getAcceptedBooking() != null ? w.getAcceptedBooking().getBookingReference() : null,
                 queuePosition,
-                w.getCreatedAt()
+                w.getCreatedAt(),
+                waitDurationScore,
+                urgencyScore,
+                failedAttemptsScore,
+                fairnessScore
         );
     }
 

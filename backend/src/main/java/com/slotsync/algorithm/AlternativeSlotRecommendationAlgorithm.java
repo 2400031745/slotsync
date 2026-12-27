@@ -71,14 +71,17 @@ public class AlternativeSlotRecommendationAlgorithm {
             LocalDateTime now,
             int limit
     ) {
+        if (requestedStart == null || requestedEnd == null || rules == null || weeklySchedule == null || now == null) {
+            return List.of();
+        }
         long durationMinutes = Duration.between(requestedStart, requestedEnd).toMinutes();
-        if (durationMinutes <= 0) {
+        if (durationMinutes <= 0 || rules.slotIncrementMinutes() <= 0) {
             return List.of();
         }
         int step = Math.max(15, rules.slotIncrementMinutes());
         LocalDate baseDate = requestedStart.toLocalDate();
         LocalTime requestedTime = requestedStart.toLocalTime();
-        LocalDate maxAllowedDate = now.toLocalDate().plusDays(rules.maxAdvanceDays());
+        LocalDate maxAllowedDate = now.toLocalDate().plusDays(Math.max(0, rules.maxAdvanceDays()));
 
         List<AlternativeSlot> candidates = new ArrayList<>();
 
@@ -88,7 +91,7 @@ public class AlternativeSlotRecommendationAlgorithm {
                 continue;
             }
             OperatingWindow window = weeklySchedule.get(candidateDate.getDayOfWeek());
-            if (window == null || window.closed()) {
+            if (window == null || window.closed() || window.openTime() == null || window.closeTime() == null) {
                 continue;
             }
 
@@ -97,8 +100,8 @@ public class AlternativeSlotRecommendationAlgorithm {
                 LocalDateTime candStart = LocalDateTime.of(candidateDate, cursor);
                 LocalDateTime candEnd = candStart.plusMinutes(durationMinutes);
 
-                // Skip the exact requested interval and past slots
-                if (!candStart.equals(requestedStart) && !candStart.isBefore(now)) {
+                // Skip the exact requested interval and non-future slots
+                if (!candStart.equals(requestedStart) && candStart.isAfter(now)) {
                     ConflictResult check = conflictDetectionAlgorithm.evaluate(
                             candStart, candEnd, requestedSeats, rules, window,
                             activeBookingsAndOffers, blockedIntervals, now

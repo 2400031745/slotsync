@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Calendar, CheckCircle2, Clock, Copy, MapPin } from 'lucide-react';
+import { Calendar, CalendarPlus, CheckCircle2, Clock, Copy, MapPin } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { StatusBadge } from '../common/StatusBadge';
 import { formatDate, formatTime } from '../../utils/formatters';
+import { downloadBookingIcs } from '../../utils/calendarIcs';
 import { slotSyncApi } from '../../services/endpoints';
 import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -117,7 +118,7 @@ export function QrPassModal({ booking, open, onClose, onUpdated }) {
                     : 'The check-in window for this reservation has closed.'}
                 </p>
               )}
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-2.5">
                 {booking.status === 'CONFIRMED' && inWindow && (
                   <button
                     type="button"
@@ -127,6 +128,20 @@ export function QrPassModal({ booking, open, onClose, onUpdated }) {
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     {checkingIn ? 'Checking in...' : 'Check In Now'}
+                  </button>
+                )}
+                {booking.status !== 'CANCELLED' && booking.status !== 'REJECTED' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (downloadBookingIcs(booking)) {
+                        toast.success('Downloaded .ics calendar invite.');
+                      }
+                    }}
+                    className="ss-btn-secondary flex-1"
+                  >
+                    <CalendarPlus className="h-4 w-4" />
+                    Add to Calendar
                   </button>
                 )}
                 <button type="button" onClick={onClose} className="ss-btn-secondary flex-1">

@@ -5,6 +5,7 @@ import { extractErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { CardSkeleton, EmptyState } from '../../components/common/UIPrimitives';
+import { generateIdempotencyKey } from '../../utils/calendarIcs';
 import { formatDate, formatTime, getCountdownMinutes } from '../../utils/formatters';
 
 export function WaitingListPage() {
@@ -35,7 +36,7 @@ export function WaitingListPage() {
   const handleAccept = async (id) => {
     setBusyId(id);
     try {
-      const res = await slotSyncApi.acceptWaitlistOffer(id);
+      const res = await slotSyncApi.acceptWaitlistOffer(id, generateIdempotencyKey(`wl-${id}`));
       toast.success(`Offer accepted! Reference: ${res.data?.data?.bookingReference}`);
       load();
     } catch (err) {
@@ -65,6 +66,9 @@ export function WaitingListPage() {
         <h1 className="text-2xl font-extrabold tracking-tight text-brand-slate sm:text-3xl">Smart Waiting List</h1>
         <p className="mt-1 text-sm text-slate-500">
           Priority ranking weights waiting duration (40%), urgency (30%), past misses (20%), and 30-day fairness (10%).
+        </p>
+        <p className="mt-2 rounded-xl border border-cobalt/15 bg-cobalt-ice/50 px-3.5 py-2 text-xs text-cobalt-deep">
+          <strong>Queue transparency:</strong> Ranks can shift as longer-waiting or higher-urgency requests arrive. Exact wait times cannot be promised because offers depend on cancellations. If a temporary offer expires unaccepted, it automatically passes to the next eligible person.
         </p>
       </div>
 
@@ -130,6 +134,30 @@ export function WaitingListPage() {
                       <CheckCircle2 className="h-4 w-4" />
                       {busyId === entry.id ? 'Accepting...' : 'Accept Offer'}
                     </button>
+                  </div>
+                )}
+
+                {entry.waitDurationScore != null && (
+                  <div className="mt-4 grid gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3 sm:grid-cols-4">
+                    {[
+                      { label: 'Wait Time (40%)', val: entry.waitDurationScore },
+                      { label: 'Urgency (30%)', val: entry.urgencyScore },
+                      { label: 'Prior Misses (20%)', val: entry.failedAttemptsScore },
+                      { label: '30d Fairness (10%)', val: entry.fairnessScore },
+                    ].map((f) => (
+                      <div key={f.label} className="space-y-1">
+                        <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                          <span>{f.label}</span>
+                          <span className="font-mono text-cobalt">{Number(f.val ?? 0).toFixed(0)}</span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-cobalt to-radium"
+                            style={{ width: `${Math.min(100, Math.max(0, Number(f.val ?? 0)))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
 

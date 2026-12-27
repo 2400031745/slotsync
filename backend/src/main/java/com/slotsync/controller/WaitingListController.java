@@ -60,10 +60,11 @@ public class WaitingListController {
     public ApiResponse<BookingDto> acceptOffer(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long id,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             HttpServletRequest httpRequest
     ) {
         BookingDto booking = waitingListService.acceptOffer(
-                id, loadUser(principal.getId()), RequestUtils.clientIp(httpRequest));
+                id, loadUser(principal.getId()), RequestUtils.clientIp(httpRequest), idempotencyKey);
         return ApiResponse.ok("Offer accepted! Your booking has been created.", booking);
     }
 

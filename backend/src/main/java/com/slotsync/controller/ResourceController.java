@@ -74,15 +74,16 @@ public class ResourceController {
 
     @GetMapping("/uploads/{filename}")
     public ResponseEntity<org.springframework.core.io.Resource> serveUpload(@PathVariable String filename) {
-        org.springframework.core.io.Resource file = fileStorageService.loadAsResource(filename);
-        if (file == null) {
+        FileStorageService.StoredImage stored = fileStorageService.loadImage(filename);
+        if (stored == null) {
             return ResponseEntity.notFound().build();
         }
-        MediaType type = filename.endsWith(".png") ? MediaType.IMAGE_PNG
-                : (filename.endsWith(".webp") ? MediaType.parseMediaType("image/webp") : MediaType.IMAGE_JPEG);
+        MediaType type = MediaType.parseMediaType(stored.contentType());
         return ResponseEntity.ok()
                 .contentType(type)
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Disposition", "inline; filename=\"" + filename.replaceAll("[^a-zA-Z0-9._-]", "") + "\"")
                 .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS))
-                .body(file);
+                .body(stored.resource());
     }
 }

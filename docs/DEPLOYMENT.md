@@ -1,52 +1,31 @@
 # SlotSync Deployment Guide
 
-> **Status Note**: Dockerfiles, `docker-compose.yml`, and Nginx configuration are included and ready for deployment. The application has **not** been deployed to a live cloud environment from this workspace, and `docker` CLI is not installed on the local host.
+> **Live Deployment Status (2026-12-27)**: Deployed publicly on **Railway** (`miraculous-luck` / `production`):
+> - Frontend (Nginx 1.27 + React 18 SPA + same-origin `/api/` proxy): `https://frontend-production-81ac1106.up.railway.app`
+> - Backend (Java 21 Spring Boot 3.5.7, `prod` profile): `https://backend-production-ba46bcce.up.railway.app`
+> - Database: Persistent Railway MySQL 9 (`mysql-volume`), Flyway `V1`–`V7`
+> - Email OTP: Brevo HTTPS REST API (`BREVO_API_KEY`, port `443`) — required because Railway Free/Trial/Hobby blocks outbound SMTP ports 25/465/587.
 
-## Prerequisites
-- Docker Engine 24+ and Docker Compose v2
-- TLS-terminating reverse proxy or ingress (e.g., Caddy, Traefik, Cloudflare, or ALB) for HTTPS in production so `COOKIE_SECURE=true` functions properly
-
-## 1. Configure Environment Secrets
+## Local Docker Compose Stack
 
 ```bash
 cp .env.example .env
-```
-
-Generate a cryptographically strong `JWT_SECRET`:
-
-```bash
-openssl rand -base64 48
-```
-
-Populate `.env` with strong values (never commit `.env`):
-- `DB_PASSWORD`: strong MySQL root password (or dedicated app user)
-- `JWT_SECRET`: output of `openssl rand -base64 48`
-- `CORS_ALLOWED_ORIGINS`: exact HTTPS frontend origin(s), e.g. `https://slotsync.yourcampus.edu`
-- `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=Strict` (HTTPS only!)
-- Optionally `SEED_ENABLED=true`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` for the initial boot, then immediately set `SEED_ENABLED=false`.
-
-## 2. Build & Launch with Docker Compose
-
-```bash
+# Populate DB_PASSWORD and JWT_SECRET (openssl rand -base64 48)
 docker compose up --build -d
 ```
 
-Startup order is enforced by container health checks:
-1. `mysql` (`mysql:8.0`) initializes and passes `mysqladmin ping`
-2. `backend` runs Flyway migrations (`V1` & `V2`), starts Spring Boot in `prod` profile, and passes `/actuator/health`
-3. `frontend` serves the compiled React bundle via Nginx and reverse-proxies `/api/` to `backend:8080`
-
-## 3. Verify Health
+## Health, Readiness & Security Verification
 
 ```bash
-curl -fsS http://localhost/healthz
-curl -fsS http://localhost/api/health
-docker compose ps
+curl -fsS https://frontend-production-81ac1106.up.railway.app/healthz
+curl -fsS https://frontend-production-81ac1106.up.railway.app/api/health
+curl -fsS https://frontend-production-81ac1106.up.railway.app/api/ready
 ```
 
-## 4. Production Hardening Checklist
-- Serve via HTTPS with HSTS enabled
-- Keep `SWAGGER_ENABLED=false` (default in `application-prod.yml`)
-- Keep `SEED_ENABLED=false` after initial admin bootstrap
-- Configure automated daily `mysqldump` backups of volume `mysql_data`
-- Forward container logs to centralized observability (Grafana Loki / CloudWatch / ELK)
+- `SWAGGER_ENABLED` defaults to `false` in `prod` (`/v3/api-docs` & `/swagger-ui.html` return `404`).
+- `GENERATE_SOURCEMAP=false` prevents `.map` exposure (Nginx also returns `404` on `*.map`).
+- Pushing to `origin/main` triggers automatic Railway rebuilds for both `backend` and `frontend`.
+
+## Rollback Strategy
+- `V7__audit_hardening.sql` is purely additive (new tables + nullable columns), so rolling back the Railway deployment to commit `1f4224a` requires no destructive DB rollback.
+- Take a MySQL snapshot/backup before applying any future destructive migration (`V8+`).

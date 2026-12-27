@@ -18,8 +18,13 @@ import java.util.List;
  * Overlap predicate for half-open intervals [s1, e1) and [s2, e2):
  *     s1 < e2 AND e1 > s2
  *
- * Supports both EXCLUSIVE resources (any overlap conflicts) and SHARED_CAPACITY
- * resources (sweep-line peak simultaneous seat utilization check).
+ * Invariants:
+ *   - Reservations must start and end on the same calendar day in campus timezone (Asia/Kolkata).
+ *   - Start and end times must align to exact whole minutes (zero seconds/nanoseconds).
+ *   - Start time must be strictly in the future relative to the injected clock instant (`now`).
+ *   - Both start time (relative to operating-window opening) and duration must align to slotIncrementMinutes.
+ *   - Supports EXCLUSIVE resources (any overlap conflicts) and SHARED_CAPACITY resources
+ *     (overflow-safe sweep-line peak simultaneous seat calculation with departures before arrivals).
  */
 @Component
 public class ConflictDetectionAlgorithm {
@@ -83,10 +88,13 @@ public class ConflictDetectionAlgorithm {
         }
     }
 
-    private record SweepEvent(LocalDateTime time, int delta) {}
+    private record SweepEvent(LocalDateTime time, long delta) {}
 
     public static boolean intervalsOverlap(LocalDateTime newStart, LocalDateTime newEnd,
                                            LocalDateTime existingStart, LocalDateTime existingEnd) {
+        if (newStart == null || newEnd == null || existingStart == null || existingEnd == null) {
+            return false;
+        }
         return newStart.isBefore(existingEnd) && newEnd.isAfter(existingStart);
     }
 
@@ -100,9 +108,33 @@ public class ConflictDetectionAlgorithm {
             List<OccupiedInterval> blockedIntervals,
             LocalDateTime now
     ) {
+        if (rules == null || rules.status() == null || rules.bookingMode() == null) {
+            return ConflictResult.conflict(ConflictType.RESOURCE_UNAVAILABLE,
+                    "Resource booking configuration is missing or invalid.", 0, 0, List.of());
+        }
+        if (rules.capacity() <= 0) {
+            return ConflictResult.conflict(ConflictType.INVALID_CAPACITY,
+                    "Resource capacity must be at least 1.", 0, 0, List.of());
+        }
+        if (rules.minBookingMinutes() <= 0 || rules.maxBookingMinutes() < rules.minBookingMinutes()
+                || rules.slotIncrementMinutes() <= 0 || rules.maxAdvanceDays() < 0) {
+            return ConflictResult.conflict(ConflictType.INVALID_DURATION,
+                    "Resource booking duration rules are invalid.", 0, rules.capacity(), List.of());
+        }
+        if (now == null) {
+            return ConflictResult.conflict(ConflictType.INVALID_TIME_RANGE,
+                    "Current server clock reference is required.", 0, rules.capacity(), List.of());
+        }
+
         if (newStart == null || newEnd == null || !newStart.isBefore(newEnd)) {
             return ConflictResult.conflict(ConflictType.INVALID_TIME_RANGE,
                     "End time must be after start time.", 0, rules.capacity(), List.of());
+        }
+
+        if (newStart.getSecond() != 0 || newStart.getNano() != 0
+                || newEnd.getSecond() != 0 || newEnd.getNano() != 0) {
+            return ConflictResult.conflict(ConflictType.INVALID_TIME_RANGE,
+                    "Start and end times must align to exact whole minutes (zero seconds).", 0, rules.capacity(), List.of());
         }
 
         if (!newStart.toLocalDate().equals(newEnd.toLocalDate())) {
@@ -110,9 +142,9 @@ public class ConflictDetectionAlgorithm {
                     "Reservations must start and end on the same calendar day.", 0, rules.capacity(), List.of());
         }
 
-        if (newStart.isBefore(now)) {
+        if (!newStart.isAfter(now)) {
             return ConflictResult.conflict(ConflictType.PAST_SLOT,
-                    "Cannot book a time slot in the past.", 0, rules.capacity(), List.of());
+                    "Start time must be strictly in the future.", 0, rules.capacity(), List.of());
         }
 
         if (rules.status() != ResourceStatus.ACTIVE) {
@@ -128,7 +160,9 @@ public class ConflictDetectionAlgorithm {
                     0, rules.capacity(), List.of());
         }
 
-        if (operatingWindow == null || operatingWindow.closed()) {
+        if (operatingWindow == null || operatingWindow.closed()
+                || operatingWindow.openTime() == null || operatingWindow.closeTime() == null
+                || !operatingWindow.openTime().isBefore(operatingWindow.closeTime())) {
             return ConflictResult.conflict(ConflictType.OUTSIDE_OPERATING_HOURS,
                     "This resource is closed on " + newStart.getDayOfWeek().name().toLowerCase() + ".",
                     rules.capacity(), rules.capacity(), List.of());
@@ -150,7 +184,15 @@ public class ConflictDetectionAlgorithm {
                     0, rules.capacity(), List.of());
         }
 
-        if (rules.slotIncrementMinutes() > 0 && durationMinutes % rules.slotIncrementMinutes() != 0) {
+        long startOffsetMinutes = Duration.between(operatingWindow.openTime(), newStart.toLocalTime()).toMinutes();
+        if (startOffsetMinutes % rules.slotIncrementMinutes() != 0) {
+            return ConflictResult.conflict(ConflictType.INVALID_DURATION,
+                    "Start time must align with the " + rules.slotIncrementMinutes()
+                            + "-minute slot grid starting at " + operatingWindow.openTime() + ".",
+                    0, rules.capacity(), List.of());
+        }
+
+        if (durationMinutes % rules.slotIncrementMinutes() != 0) {
             return ConflictResult.conflict(ConflictType.INVALID_DURATION,
                     "Booking duration must be a multiple of " + rules.slotIncrementMinutes() + " minutes.",
                     0, rules.capacity(), List.of());
@@ -162,9 +204,12 @@ public class ConflictDetectionAlgorithm {
                     0, rules.capacity(), List.of());
         }
 
+        List<OccupiedInterval> safeBlocks = blockedIntervals != null ? blockedIntervals : List.of();
+        List<OccupiedInterval> safeOccupied = activeBookingsAndOffers != null ? activeBookingsAndOffers : List.of();
+
         // Check blocked maintenance / event slots first
-        List<OccupiedInterval> blockConflicts = blockedIntervals.stream()
-                .filter(b -> intervalsOverlap(newStart, newEnd, b.start(), b.end()))
+        List<OccupiedInterval> blockConflicts = safeBlocks.stream()
+                .filter(b -> b != null && intervalsOverlap(newStart, newEnd, b.start(), b.end()))
                 .toList();
         if (!blockConflicts.isEmpty()) {
             String reason = blockConflicts.get(0).reference() != null
@@ -176,8 +221,8 @@ public class ConflictDetectionAlgorithm {
         }
 
         // Find overlapping active reservations / unexpired waiting-list offers
-        List<OccupiedInterval> overlapping = activeBookingsAndOffers.stream()
-                .filter(i -> intervalsOverlap(newStart, newEnd, i.start(), i.end()))
+        List<OccupiedInterval> overlapping = safeOccupied.stream()
+                .filter(i -> i != null && i.seats() > 0 && intervalsOverlap(newStart, newEnd, i.start(), i.end()))
                 .toList();
 
         if (rules.bookingMode() == BookingMode.EXCLUSIVE) {
@@ -189,43 +234,57 @@ public class ConflictDetectionAlgorithm {
             return ConflictResult.clear(0, rules.capacity());
         }
 
-        // SHARED_CAPACITY: sweep-line exact peak concurrent seats in [newStart, newEnd)
-        int peakUsed = computePeakConcurrentSeats(newStart, newEnd, overlapping);
-        if (peakUsed + requestedSeats > rules.capacity()) {
-            int remaining = Math.max(0, rules.capacity() - peakUsed);
+        // SHARED_CAPACITY: overflow-safe sweep-line exact peak concurrent seats in [newStart, newEnd)
+        long peakUsed = computePeakConcurrentSeatsLong(newStart, newEnd, overlapping);
+        int clampedPeak = (int) Math.min(peakUsed, rules.capacity());
+        if (peakUsed + (long) requestedSeats > (long) rules.capacity()) {
+            int remaining = (int) Math.max(0L, (long) rules.capacity() - peakUsed);
             return ConflictResult.conflict(ConflictType.CAPACITY_EXCEEDED,
                     "Insufficient capacity for this time slot. Only " + remaining
                             + " of " + rules.capacity() + " seats remain available.",
-                    peakUsed, rules.capacity(), overlapping);
+                    clampedPeak, rules.capacity(), overlapping);
         }
 
-        return ConflictResult.clear(peakUsed, rules.capacity());
+        return ConflictResult.clear((int) peakUsed, rules.capacity());
     }
 
     /**
      * Exact sweep-line computation of peak simultaneously occupied seats within [windowStart, windowEnd).
      * Processes departures (-delta) before arrivals (+delta) at identical timestamps so back-to-back
-     * intervals never double-count capacity.
-     * Complexity: O(N log N).
+     * intervals never double-count capacity. Complexity: O(N log N).
      */
     public int computePeakConcurrentSeats(LocalDateTime windowStart, LocalDateTime windowEnd,
                                           List<OccupiedInterval> intervals) {
+        long peak = computePeakConcurrentSeatsLong(windowStart, windowEnd, intervals);
+        return (int) Math.min(peak, Integer.MAX_VALUE);
+    }
+
+    public long computePeakConcurrentSeatsLong(LocalDateTime windowStart, LocalDateTime windowEnd,
+                                               List<OccupiedInterval> intervals) {
+        if (windowStart == null || windowEnd == null || !windowStart.isBefore(windowEnd) || intervals == null) {
+            return 0L;
+        }
         List<SweepEvent> events = new ArrayList<>(intervals.size() * 2);
         for (OccupiedInterval interval : intervals) {
+            if (interval == null || interval.seats() <= 0
+                    || interval.start() == null || interval.end() == null
+                    || !interval.start().isBefore(interval.end())) {
+                continue;
+            }
             if (!intervalsOverlap(windowStart, windowEnd, interval.start(), interval.end())) {
                 continue;
             }
             LocalDateTime clampedStart = interval.start().isBefore(windowStart) ? windowStart : interval.start();
             LocalDateTime clampedEnd = interval.end().isAfter(windowEnd) ? windowEnd : interval.end();
             events.add(new SweepEvent(clampedStart, interval.seats()));
-            events.add(new SweepEvent(clampedEnd, -interval.seats()));
+            events.add(new SweepEvent(clampedEnd, -(long) interval.seats()));
         }
 
         events.sort(Comparator.comparing(SweepEvent::time)
-                .thenComparingInt(SweepEvent::delta)); // -seats processed before +seats at same instant
+                .thenComparingLong(SweepEvent::delta)); // -seats processed before +seats at same instant
 
-        int current = 0;
-        int peak = 0;
+        long current = 0L;
+        long peak = 0L;
         for (SweepEvent event : events) {
             current += event.delta();
             if (current > peak) {
