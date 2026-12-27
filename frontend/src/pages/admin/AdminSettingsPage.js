@@ -2,6 +2,7 @@ import React from 'react';
 import { ExternalLink, Lock, Server, ShieldCheck } from 'lucide-react';
 
 export function AdminSettingsPage() {
+  const isProd = process.env.REACT_APP_ENVIRONMENT === 'production';
   const apiBase = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080/api';
   const swaggerUrl = `${apiBase.replace(/\/api\/?$/, '')}/swagger-ui.html`;
 
@@ -49,12 +50,22 @@ export function AdminSettingsPage() {
           </div>
           <div>
             <h2 className="text-base font-bold text-brand-slate">OpenAPI / Swagger Documentation</h2>
-            <p className="text-xs text-slate-500">Environment-driven secrets are never exposed via the UI. Swagger is enabled in development mode.</p>
+            <p className="text-xs text-slate-500">
+              {isProd
+                ? 'OpenAPI JSON and Swagger UI are intentionally disabled in production for security.'
+                : 'Environment-driven secrets are never exposed via the UI. Swagger is enabled in development mode.'}
+            </p>
           </div>
         </div>
-        <a href={swaggerUrl} target="_blank" rel="noreferrer" className="ss-btn-secondary text-xs">
-          Open Swagger UI <ExternalLink className="h-3.5 w-3.5" />
-        </a>
+        {!isProd ? (
+          <a href={swaggerUrl} target="_blank" rel="noreferrer" className="ss-btn-secondary text-xs">
+            Open Swagger UI <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        ) : (
+          <span className="rounded-xl border border-cobalt/15 bg-cobalt-ice/60 px-3 py-1.5 text-xs font-bold text-cobalt">
+            Disabled in Prod
+          </span>
+        )}
       </div>
     </div>
   );
