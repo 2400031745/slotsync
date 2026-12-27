@@ -17,6 +17,9 @@ import { SessionTimeoutModal } from './components/common/SessionTimeoutModal';
 import { StatusBadge } from './components/common/StatusBadge';
 import { KLCoinLoader } from './components/common/KLCoinLoader';
 import { PageSceneBanner } from './components/common/PageSceneGraphics';
+import { CalendarPage } from './pages/shared/CalendarPage';
+import { CampusMapPage } from './pages/shared/CampusMapPage';
+import { ClubsEventsPage } from './pages/shared/ClubsEventsPage';
 
 jest.mock('./services/api', () => ({
   __esModule: true,
@@ -50,6 +53,10 @@ jest.mock('./services/endpoints', () => ({
     getCategories: jest.fn(),
     getBuildings: jest.fn(),
     getResources: jest.fn(),
+    getMyBookings: jest.fn(),
+    getCampusMapSummary: jest.fn(),
+    getCampusClubs: jest.fn(),
+    getCampusEvents: jest.fn(),
   },
 }));
 
@@ -118,6 +125,29 @@ beforeEach(() => {
         { id: 2, name: 'Computer Laboratories', slug: 'computer-labs' },
       ],
     },
+  });
+  slotSyncApi.getMyBookings.mockResolvedValue({
+    data: { success: true, data: { content: [] } },
+  });
+  slotSyncApi.getCampusMapSummary.mockResolvedValue({
+    data: {
+      success: true,
+      data: [
+        { building: 'Central Block', activeResources: 4, totalCapacity: 2800, currentlyOccupied: 1, upcomingEvents: 2, topResourceNames: ['Peacock Hall'] },
+        { building: 'C-Block', activeResources: 6, totalCapacity: 420, currentlyOccupied: 0, upcomingEvents: 0, topResourceNames: ['CODE AI Lab'] },
+      ],
+    },
+  });
+  slotSyncApi.getCampusClubs.mockResolvedValue({
+    data: {
+      success: true,
+      data: [
+        { id: 1, code: 'ZEROONE', name: 'ZeroOne Code Club', category: 'Technical', building: 'C-Block', description: 'Competitive coding & dev club.', memberCount: 340, joined: false },
+      ],
+    },
+  });
+  slotSyncApi.getCampusEvents.mockResolvedValue({
+    data: { success: true, data: [] },
   });
   slotSyncApi.getBuildings.mockResolvedValue({
     data: { success: true, data: ['Central Block', 'C-Block'] },
@@ -351,5 +381,35 @@ describe('SlotSync Frontend Core Workflows', () => {
     expect(screen.getAllByText('KL').length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText(/Syncing KL campus/i)).toBeInTheDocument();
     expect(screen.getByText(/Booking Scene/i)).toBeInTheDocument();
+  });
+
+  test('academic calendar filters by KL year and batch across Year Atlas and Timeline views', async () => {
+    renderWithProviders(<CalendarPage />);
+    expect(screen.getByText(/Academic Calendar & Planner/i)).toBeInTheDocument();
+    // Switch to 2025-26 and confirm Y22 graduating batch appears
+    await userEvent.click(screen.getByRole('button', { name: '2025–26' }));
+    expect(screen.getByRole('button', { name: /Y22 · 4th Year/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Y22 · 4th Year/i }));
+    // Switch to Timeline view and confirm Convocation milestone renders
+    await userEvent.click(screen.getByRole('tab', { name: /Timeline/i }));
+    expect(screen.getByText(/Annual Convocation Ceremony \(Y22\)/i)).toBeInTheDocument();
+  });
+
+  test('campus 3D map and SAC clubs hub render real KL data and interactive controls', async () => {
+    const { unmount } = renderWithProviders(<CampusMapPage />);
+    expect(screen.getByText(/KL University 3D Campus Twin/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /C-Block:/i }));
+    await waitFor(() => {
+      expect(screen.getAllByText(/CODE AI Lab/i).length).toBeGreaterThanOrEqual(1);
+    });
+    unmount();
+
+    renderWithProviders(<ClubsEventsPage />);
+    expect(screen.getAllByText(/SURABHI/i).length).toBeGreaterThanOrEqual(1);
+    const clubsBtn = await screen.findByRole('button', { name: /SAC Clubs \(1\)/i });
+    await userEvent.click(clubsBtn);
+    await waitFor(() => {
+      expect(screen.getByText(/ZeroOne Code Club/i)).toBeInTheDocument();
+    });
   });
 });
