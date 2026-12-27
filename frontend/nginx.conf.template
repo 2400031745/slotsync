@@ -39,6 +39,12 @@ server {
         add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     }
 
+    # Block source map requests explicitly instead of returning SPA index.html
+    location ~* \.map$ {
+        include /etc/nginx/security-headers.conf;
+        return 404;
+    }
+
     # Cache static hashed assets
     location ~* \.(js|css|png|jpg|jpeg|webp|svg|ico|woff2?)$ {
         expires 30d;
